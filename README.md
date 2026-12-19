@@ -36,6 +36,8 @@ The browser reads the selected files in memory. The app sends no file contents o
 December 2026 Kunark snapshot. Cross-checks use the [official epic overview](https://www.everquestlegends.com/news/eql-kunark-epics), [patch notes](https://www.everquestlegends.com/patch-notes), [EQLWiki](https://eqlwiki.com/), [EQ Legends Tools](https://eqlegendstools.com/epic-quests/), in-game observations and map geometry. The class panel links to each checklist. Names without a verified page link to wiki search.
 
 - Drusella Sathir drops Pulsing Green Stone and Gnarled Staff. Plan separate Lore stone pickups. Trakanon drops Undead Dragongut Strings. Magician completion grants Manifest Elements.
+- The [Warrior checklist](https://eqlwiki.com/Warrior_Epic_Quest) offers two ways to obtain Ancient Sword Blade. Only the trade route needs a keg, a block of ice and two Rebreathers. For [SoulFire](https://eqlwiki.com/Zimel%27s_Blades_%28SoulFire%29), give Tykar four champagnes and save the juice and goo for the prisoner.
+- For [Shaman](https://eqlwiki.com/Shaman_Epic_Quest), check faction after Neh. At ally, do S21 before leaving City of Mist. Otherwise turn in the diary at S20 first. Complete both and verify maximum faction before S22.
 - Dashed pins mark search areas. Patrols, instancing and some older map labels can disagree. Faydedar's entry, broodling instance behavior and specific faction replies need further confirmation. Follow current NPC responses. The guide has not been play-tested end to end on every class.
 
 ## Development

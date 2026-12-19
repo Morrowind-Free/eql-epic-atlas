@@ -34,6 +34,15 @@ function complete(t, marks) {
 function required(t, selected, marks) {
   const ids = t.dep.slice();
   if (t.id === 'R12') ids.push('D4', 'Q5');
+  // A kill can remove the other class's quest giver, even across separate visits.
+  if (t.id === 'Q4' && selected.includes('PAL')) ids.push('PAL16');
+  if (t.id === 'MAG13' && selected.includes('SHM')) ids.push('S19');
+  // The princess leaves after the necromancer trade. Secure the other
+  // classes' first-island keys before triggering it.
+  if (t.id === 'NEC21') {
+    if (selected.includes('MNK')) ids.push('M3');
+    if (selected.includes('WAR')) ids.push('W10');
+  }
   if (t.id === 'WIZ12' || t.id === 'SHD16') {
     if (selected.includes('SHM')) ids.push('S22');
     if (t.id === 'SHD16' && selected.includes('WIZ')) ids.push('WIZ13');
@@ -71,7 +80,7 @@ function plan(selected, marks, start = '') {
     met = new Set(marks);
   let last = start;
   const priority = new Set(
-    'M2 S1 W2 E1 R1 MAG10 BRD1 BRD6 BST1 BER1 DRU1 RNG1 WIZ1 NEC1 ENC1 S11 E14 W13 C1'.split(' '),
+    'M2 S1 W2 E1 R1 MAG10 BRD1 BRD6 BST1 BER1 DRU1 RNG1 WIZ1 NEC1 S11 E14 W13 C1'.split(' '),
   );
   while (pending.size) {
     const possible = new Map();
@@ -100,9 +109,6 @@ function plan(selected, marks, start = '') {
         changed = true;
       }
     } while (changed);
-    // Do not kill the Oracle before handing over the Book of Scale.
-    const oracle = batch.findIndex((t) => t.id === 'PAL16');
-    if (oracle > 0 && batch.some((t) => t.id === 'Q4')) batch.unshift(...batch.splice(oracle, 1));
     route.push({ z, batch });
     last = z;
   }
@@ -179,9 +185,6 @@ function consolidate(stops, selected, marks, start) {
       }
     }
     if (!best) throw Error('Invalid stop order');
-    const oracle = best.batch.findIndex((t) => t.id === 'PAL16');
-    if (oracle > 0 && best.batch.some((t) => t.id === 'Q4'))
-      best.batch.unshift(...best.batch.splice(oracle, 1));
     edges.delete(best);
     for (const req of edges.values()) req.delete(best);
     if (best.z === last && result.length) result.at(-1).batch.push(...best.batch);
@@ -241,6 +244,7 @@ function parseGameFiles(texts) {
         if (/^(Augmentation|Exaltation)/i.test(loc) || /\(Exaltation\)/i.test(name) || !Number(id)) continue;
         let item = normalize(name);
         if (item === 'skyiron shard') item = 'shard of skyiron';
+        if (item === 'a shovel' || item === 'a broom') item = item.slice(2);
         if (item === 'a metal pipe' || item === 'metal pipe') {
           notes.add('pipe');
           continue;

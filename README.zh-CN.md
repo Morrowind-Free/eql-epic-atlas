@@ -36,6 +36,8 @@
 本攻略以 2026 年 12 月的昆克版本为准。任务信息结合[官方史诗任务介绍](https://www.everquestlegends.com/news/eql-kunark-epics)、[版本更新公告](https://www.everquestlegends.com/patch-notes)、[EQLWiki](https://eqlwiki.com/)、[EQ Legends Tools](https://eqlegendstools.com/epic-quests/)、游戏内观察和地图数据交叉核对。职业面板可直达各职业任务页，尚未核实独立词条的名称链接到百科搜索。
 
 - Drusella Sathir 掉落绿石（Pulsing Green Stone）和盘曲杖（Gnarled Staff）。绿石有 Lore 限制，需分次取得。诗人琴弦（Undead Dragongut Strings）可从 Trakanon 获得。法师完成任务后自动学会 Manifest Elements。
+- [战士剑刃](https://eqlwiki.com/Warrior_Epic_Quest)可击杀或交换取得。只有交换时才需要酒桶、冰块和两件水下呼吸器。[圣骑士火剑](https://eqlwiki.com/Zimel%27s_Blades_%28SoulFire%29)在酒馆只交四瓶香槟，果汁和食物留给囚犯。
+- [萨满](https://eqlwiki.com/Shaman_Epic_Quest)击杀 Neh 后先查阵营。已达 ally 就在雾城顺路做 S21，否则先去 S20 交日记。两步都完成且阵营达到上限后再交 S22。
 - 虚圈标出搜索范围。巡逻、实例和旧图层可能存在差异。Faydedar 入口、幼蜥触发模式和个别阵营答复仍需核实。以当前游戏提示为准。未对每个职业逐步通关实测。
 
 ## 开发

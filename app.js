@@ -107,24 +107,17 @@ function url(s, path) {
 const link = (s, path) =>
   '<a target="_blank" rel="noopener noreferrer" href="' + E(url(s, path)) + '">' + E(s) + '</a>';
 const wikiClass = (c) => link(CLASSES[c][0] + ' Epic', CLASSES[c][0].replaceAll(' ', '_') + '_Epic_Quest');
+const targetPages = {
+  W3: 'Hand_of_the_Maestro_(Mob)',
+  M8: 'Astral_Projection_(Overthere)',
+  M9: 'Astral_Projection_(LOIO)',
+  W10: 'Plane_of_Sky',
+};
 const reference = (t) =>
   t.n
     .split(/( → | \/ | ⇄ )/)
     .map((s, i) =>
-      i % 2
-        ? E(s)
-        : s === 'Forage'
-          ? L('Forage', '采集')
-          : link(
-              s,
-              t.id === 'M8'
-                ? 'Astral_Projection_(Overthere)'
-                : t.id === 'M9'
-                  ? 'Astral_Projection_(LOIO)'
-                  : t.id === 'W10'
-                    ? 'Plane_of_Sky'
-                    : null,
-            ),
+      i % 2 ? E(s) : s === 'Forage' ? L('Forage', '采集') : link(s, targetPages[t.id]),
     )
     .join('');
 const names = new Map(Object.keys(WIKI).map((k) => [k, k]));
@@ -402,7 +395,9 @@ function items(t) {
             .filter((c) => selected.includes(c)),
         );
         return (
-          (i === t.items.length ? '<small>' + L('Bring', '备齐') + '</small>' : '') +
+          (i === t.items.length
+            ? '<small>' + (t.tradeOnly ? L('Trade route only', '仅交换路线') : L('Bring', '备齐')) + '</small>'
+            : '') +
           '<span class="item ' +
           (on ? 'got' : '') +
           '">' +
@@ -458,7 +453,11 @@ function card(t) {
           'loc',
         )
       : '') +
-    (ok ? '' : deps.length ? '' : '<span class="ready">● ' + L('Ready', '可做') + '</span>') +
+    (ok || deps.length
+      ? ''
+      : '<span class="ready">● ' +
+        (t.id === 'S21' ? L('Check ally first', '先确认 ally') : L('Ready', '可做')) +
+        '</span>') +
     '</div>' +
     (mode === 'items'
       ? act('jump:' + t.id, L('Step details', '查看步骤'), 'text')

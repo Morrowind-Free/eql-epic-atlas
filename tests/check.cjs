@@ -28,6 +28,8 @@ assert.equal(QUESTS.length, Object.keys(byId).length);
 for (const t of QUESTS) {
   assert(CLASSES[t.c] && ZONES[t.z] && MAPS[t.z][1] && t.en && t.zh, t.id);
   assert(!/[\u4e00-\u9fff]/.test(t.en), t.id);
+  const commands = (text) => Array.from(text.matchAll(/\{([^{}]+)\}/g), (m) => m[1]);
+  assert.deepEqual(commands(t.en), commands(t.zh), 'Bilingual commands ' + t.id);
   assert(
     t.dep.every((id) => byId[id]?.c === t.c),
     t.id,
@@ -61,6 +63,47 @@ console.log(
 );
 assert.equal(verify(codes, new Set(), 'butcher')[0].z, 'butcher');
 for (const c of codes) verify([c], new Set());
+// The live trigger and optional dialogue must remain copyable, in order.
+for (const [id, phrases] of Object.entries({
+  RNG1: ['What action should I take?'],
+  DRU1: ['I will take action'],
+  BER7: ['I am ready.', 'Never control the rage?', 'Face one?', 'Enraged essence?'],
+  NEC11: ['I have a symbol of testing'],
+  M3: ['I am prepared'],
+  W3: ['/target Hand of the Maestro', 'danger'],
+})) {
+  let pos = -1;
+  for (const phrase of phrases) {
+    pos = byId[id].en.indexOf('{' + phrase + '}', pos + 1);
+    assert(pos >= 0, id + ' missing ' + phrase);
+  }
+}
+// Trade supplies are optional and must never count as the sword blade.
+const trade = new Set(['W1.1', 'W1.2', 'W1.3', 'W1.4']);
+assert.equal(byId.W1.materials.filter((s) => s === 'Rebreather').length, 2);
+assert(!complete(byId.W1, trade));
+assert(complete(byId.W1, new Set(['W1.0'])));
+// Protect hand-ins even when starting in the kill zone or resuming partway.
+for (const [first, last] of [
+  ['PAL16', 'Q4'],
+  ['S19', 'MAG13'],
+  ['M3', 'NEC21'],
+  ['W10', 'NEC21'],
+]) {
+  const a = byId[first], b = byId[last];
+  const pair = [a.c, b.c];
+  const partial = new Set(b.dep);
+  assert(required(b, pair, partial).includes(first));
+  assert(!required(b, [b.c], partial).includes(first));
+  assert(!required(b, pair, new Set([...partial, a.c])).includes(first));
+  const order = verify(pair, partial, b.z).flatMap((g) => g.batch.map((t) => t.id));
+  assert(order.indexOf(first) >= 0 && order.indexOf(first) < order.indexOf(last));
+}
+const shaman = verify(['SHM'], new Set());
+assert(shaman.some((g) => ['S19', 'S21'].every((id) => g.batch.includes(byId[id]))));
+assert.equal(required(byId.S21, ['SHM'], new Set(['S19', 'S9'])).length, 0);
+assert(required(byId.S22, ['SHM'], new Set(['S21'])).includes('S20'));
+assert(required(byId.S22, ['SHM'], new Set(['S20'])).includes('S21'));
 verify(codes, new Set(['RNG25']));
 verify(codes, new Set(['D4', 'Q5', 'WIZ']));
 assert.equal(realSlot(byId.R12, 0), 'R12.0');
@@ -79,6 +122,11 @@ const data = parseGameFiles([
 assert.equal(data.stock.get('bottle of milk'), 2);
 assert.equal(data.stock.get('gnarled staff'), 1);
 assert.equal(data.stock.size, 2);
+const aliases = parseGameFiles([
+  'Location\tName\tID\tCount\nBank\tA Shovel\t1\t1\nBank\tA Broom\t2\t1\nBank\tSkyiron Shard\t3\t1\nBank\tRebreather\t4\t2',
+]);
+for (const name of ['shovel', 'broom', 'shard of skyiron']) assert.equal(aliases.stock.get(name), 1);
+assert.equal(aliases.stock.get('rebreather'), 2);
 assert(data.notes.has('book'));
 assert.equal([...data.achievements].join(), 'MAG');
 assert.throws(() => readBackup('{"format":"epic-atlas/1","selected":["MAG"],"marks":["BAD"]}'));
