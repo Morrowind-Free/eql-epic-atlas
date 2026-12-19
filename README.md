@@ -6,7 +6,11 @@
 
 A bilingual field guide and route planner for all 16 EverQuest Legends epic quests in Rulers of Kunark. Use it in a modern browser or download the project and open `index.html` offline. No build or account required. Wiki links need internet access.
 
-![Illustrated mountain pass](pass.svg)
+![A combined route through East Freeport with Warrior and Enchanter objectives, item checks and a zone map](docs/images/route-en.png)
+
+| Find targets and check access requirements | Mark completed epics across all 16 classes |
+| :---: | :---: |
+| ![City of Mist map with three numbered locations for Wraith of Jaxion and notes on keys](docs/images/map-en.png) | ![Completed epics and their rewards, with six classes checked as an example](docs/images/progress-en.png) |
 
 ## Plan a run
 
