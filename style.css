@@ -217,6 +217,86 @@ nav .active {
   color: #faf2dd;
   min-height: 184px;
 }
+.companion,
+.companion-actions,
+.portable {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.companion {
+  margin: 0 0 var(--gap);
+  padding: 12px 19px;
+  border: 1px solid color-mix(in srgb, var(--teal) 32%, var(--edge));
+  border-radius: 10px;
+  background: linear-gradient(105deg, color-mix(in srgb, var(--teal) 9%, var(--panel)), var(--panel) 75%);
+  color: var(--teal);
+  font-size: 13px;
+}
+html:lang(en) .companion [lang="zh-CN"],
+html:lang(zh) .companion [lang="en"] {
+  display: none;
+}
+.companion-copy {
+  flex: 1;
+}
+.companion strong {
+  color: var(--fg);
+  font-size: 17px;
+  margin-left: 5px;
+}
+.companion p {
+  margin: 1px 0 0;
+  font-size: 13px;
+}
+.portable {
+  gap: 10px;
+  justify-content: center;
+  padding: 6px 15px;
+  border-radius: 7px;
+  background: var(--teal);
+  color: var(--bg);
+  text-align: center;
+  line-height: 1.4;
+}
+.portable:hover {
+  text-decoration: none;
+  background: color-mix(in srgb, var(--teal) 86%, var(--fg));
+}
+.portable small {
+  display: block;
+  font-size: 11px;
+  color: inherit;
+}
+@media (max-width: 820px) {
+  .companion {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    padding: 12px;
+    gap: 9px;
+  }
+  .companion-actions {
+    grid-column: 1 / -1;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .companion-actions > a:first-child {
+    padding: 8px 0;
+  }
+  .portable {
+    gap: 5px;
+    padding: 7px 9px;
+  }
+}
+@media (max-width: 365px) {
+  .companion-actions {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    text-align: center;
+    gap: 0;
+  }
+}
 .eyebrow,
 .over {
   letter-spacing: 2px;
