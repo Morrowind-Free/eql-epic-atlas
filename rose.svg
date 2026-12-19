@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+<circle cx="40" cy="40" r="27" fill="#16272e" stroke="#cba865" stroke-width="2"/>
+<g id="ray"><path d="M40 0 48 40H32Z" fill="#f5d497"/><path d="M40 0V40H32Z" fill="#a9783f"/><path d="M17 17 38 32 32 38Z" fill="#ead4a2"/></g>
+<use href="#ray" transform="rotate(90 40 40)"/><use href="#ray" transform="rotate(180 40 40)"/><use href="#ray" transform="rotate(270 40 40)"/>
+<circle cx="40" cy="40" r="8" fill="#12262e" stroke="#f5d497"/><path d="M40 34 45 40 40 46 35 40Z" fill="#7bd7c8"/>
+</svg>

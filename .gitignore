@@ -1,0 +1,14 @@
+*-Inventory.txt
+*-Achievements.txt
+*-Factions.txt
+eqlog_*
+*.ini
+*.log
+*.sqlite*
+*.pem
+.env*
+epic-atlas*.json
+__pycache__/
+node_modules/
+.DS_Store
+Thumbs.db

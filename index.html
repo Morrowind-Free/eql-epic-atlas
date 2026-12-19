@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Plan all 16 EverQuest Legends epics together. Interactive zone maps, gear checklists and private progress imports. 无尽的任务传奇十六职史诗联跑攻略。"
+    />
+    <title>Epic Atlas · EverQuest Legends</title>
+    <link rel="icon" href="rose.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="quests.js"></script>
+    <script defer src="planner.js"></script>
+    <script defer src="travel.js"></script>
+    <script defer src="map.js"></script>
+    <script defer src="app.js"></script>
+    <script defer src="dialogs.js"></script>
+    <script defer src="events.js"></script>
+    <script defer src="maps.js"></script>
+  </head>
+  <body>
+    <header></header>
+    <main>
+      <div id="mast"></div>
+      <div id="layout">
+        <aside id="roster"></aside>
+        <section id="work">
+          <div id="toolbar"></div>
+          <div id="list"></div>
+        </section>
+        <aside id="atlas"></aside>
+      </div>
+    </main>
+    <dialog id="modal"></dialog>
+    <div id="toast" role="status"></div>
+    <input hidden id="files" type="file" accept=".txt,.json" multiple />
+    <noscript>Enable JavaScript to use Epic Atlas. 请启用 JavaScript。</noscript>
+  </body>
+</html>

@@ -1,0 +1,277 @@
+'use strict';
+const byId = Object.fromEntries(QUESTS.map((t) => [t.id, t]));
+const codes = Object.keys(CLASSES).sort();
+const optional = (t) => /^[DQ]\d/.test(t.id);
+const main = (c) => QUESTS.filter((t) => t.c === c && !optional(t));
+const slot = (t, i) => t.id + '.' + i;
+const parts = (t) => [...t.items, ...(t.materials || [])];
+const realSlot = (t, i) => (t.id === 'R12' && i > 0 ? ['D4', 'Q5'][i - 1] : slot(t, i));
+const flags = new Set([
+  ...codes,
+  ...QUESTS.flatMap((t) => [t.id, ...parts(t).map((_, i) => realSlot(t, i))]),
+]);
+const normalize = (s) =>
+  s
+    .replace(/[’`]/g, "'")
+    .replace(/\s+\+\d+$/, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase();
+const want = new Map();
+for (const t of QUESTS)
+  parts(t).forEach((s, i) => {
+    const key = normalize(s);
+    if (!want.has(key)) want.set(key, []);
+    want.get(key).push([t, i]);
+  });
+function complete(t, marks) {
+  return (
+    marks.has(t.c) ||
+    marks.has(t.id) ||
+    (t.items.length > 0 && t.items.every((_, i) => marks.has(slot(t, i))))
+  );
+}
+function required(t, selected, marks) {
+  const ids = t.dep.slice();
+  if (t.id === 'R12') ids.push('D4', 'Q5');
+  if (t.id === 'WIZ12' || t.id === 'SHD16') {
+    if (selected.includes('SHM')) ids.push('S22');
+    if (t.id === 'SHD16' && selected.includes('WIZ')) ids.push('WIZ13');
+  }
+  // Separate Lore pickups. If a Ranger already has a stone, spend that one first.
+  if (selected.includes('RNG') && selected.includes('DRU')) {
+    if (t.id === 'RNG25' && !complete(t, marks)) ids.push('DRU26');
+    if (t.id === 'DRU25' && complete(byId.RNG25, marks) && !complete(byId.RNG26, marks)) ids.push('RNG26');
+  }
+  return ids.filter((id) => !complete(byId[id], marks));
+}
+function relevant(t, marks) {
+  return (
+    !optional(t) ||
+    (!complete(byId.R12, marks) && (!marks.has(t.id[0] === 'D' ? 'D4' : 'Q5') || marks.has(t.id)))
+  );
+}
+const regions = [
+  'butcher gfaydark lfaydark kaladimb steamfont akanon mistmoore felwithea felwitheb cauldron unrest kedge',
+  'freportn freporte freportw ecommons commons nektulos neriakc lavastorm soldunga soldungb soltemple najena kithicor highpass highkeep misty oasis sro',
+  'qcat qeynos2 qey2hh1 qrg permafrost everfrost halas eastkarana northkarana southkarana paw',
+  'lakerathe rathemtn feerrott oggok innothule guktop gukbottom fearplane',
+  'erudsxing erudnext erudnint tox hole paineel stonebrunt kerraridge',
+  'firiona dreadlands karnor lakeofillomen frontiermtns nurga cabeast fieldofbone kaesora swampofnohope trakanon sebilis emeraldjungle citymist',
+  'skyfire burningwood chardok overthere dalnir warslikswood',
+].map((s) => s.split(' '));
+const region = (z) => regions.findIndex((r) => r.includes(z));
+// Groups are topologically ordered. A stop can unlock more work without leaving.
+// Reserve a second visit when an outside requirement cannot yet be met.
+function plan(selected, marks, start = '') {
+  const pending = new Set(
+    QUESTS.filter((t) => selected.includes(t.c) && !complete(t, marks) && relevant(t, marks)),
+  );
+  const route = [],
+    met = new Set(marks);
+  let last = start;
+  const priority = new Set(
+    'M2 S1 W2 E1 R1 MAG10 BRD1 BRD6 BST1 BER1 DRU1 RNG1 WIZ1 NEC1 ENC1 S11 E14 W13 C1'.split(' '),
+  );
+  while (pending.size) {
+    const possible = new Map();
+    for (const t of pending) {
+      if (required(t, selected, met).length) continue;
+      if (!possible.has(t.z)) possible.set(t.z, []);
+      possible.get(t.z).push(t);
+    }
+    if (!possible.size) throw Error('Dependency cycle: ' + [...pending].map((t) => t.id));
+    const score = ([z, list]) =>
+      (z === last ? 1000 : 0) +
+      (last && region(last) >= 0 && region(z) === region(last) ? 4 : 0) +
+      list.reduce((sum, t) => sum + (priority.has(t.id) ? 7 : 1) + (t.dep.length ? 1 : 0), 0);
+    // Bring the Charred Scale on the first Sky trip when Monk is selected.
+    if (possible.has('airplane') && last !== 'airplane' && pending.has(byId.M2)) possible.delete('airplane');
+    const [z] = [...possible].sort((a, b) => score(b) - score(a))[0];
+    const batch = [];
+    let changed;
+    do {
+      changed = false;
+      for (const t of pending) {
+        if (t.z !== z || required(t, selected, met).length) continue;
+        batch.push(t);
+        met.add(t.id);
+        pending.delete(t);
+        changed = true;
+      }
+    } while (changed);
+    // Do not kill the Oracle before handing over the Book of Scale.
+    const oracle = batch.findIndex((t) => t.id === 'PAL16');
+    if (oracle > 0 && batch.some((t) => t.id === 'Q4')) batch.unshift(...batch.splice(oracle, 1));
+    route.push({ z, batch });
+    last = z;
+  }
+  return consolidate(route, selected, marks, start);
+}
+
+// Merge two stops only if no outside stop lies on a dependency path
+// between them. Keep an explicit starting visit and within-stop order.
+function consolidate(stops, selected, marks, start) {
+  const owner = new Map(),
+    deps = new Map();
+  for (const g of stops)
+    for (const t of g.batch) {
+      owner.set(t.id, g);
+      deps.set(t.id, required(t, selected, marks));
+    }
+  const fixed = start && stops[0]?.z === start ? stops[0] : null;
+  const edges = new Map();
+  const rebuild = () => {
+    edges.clear();
+    for (const g of stops) {
+      const req = new Set(g.batch.flatMap((t) => deps.get(t.id).map((id) => owner.get(id))));
+      req.delete(g);
+      edges.set(g, req);
+    }
+  };
+  rebuild();
+  for (const b of [...stops].reverse()) {
+    if (!edges.has(b) || b === fixed) continue;
+    const blocked = new Set();
+    function visit(x) {
+      if (blocked.has(x)) return;
+      blocked.add(x);
+      edges.get(x).forEach(visit);
+    }
+    for (const parent of edges.get(b)) edges.get(parent).forEach(visit);
+    // The current order may differ after previous contractions.
+    const earlier = stops.slice(0, stops.indexOf(b)).reverse();
+    for (const a of earlier) {
+      if (a.z !== b.z || a === fixed || blocked.has(a)) continue;
+      const seen = new Set();
+      function after(g) {
+        if (g === b) return true;
+        if (seen.has(g)) return false;
+        seen.add(g);
+        return [...edges.get(g)].some(after);
+      }
+      if (after(a)) continue;
+      for (const t of b.batch) {
+        a.batch.push(t);
+        owner.set(t.id, a);
+      }
+      stops.splice(stops.indexOf(b), 1);
+      rebuild();
+      break;
+    }
+  }
+  const result = [];
+  let last = start;
+  while (edges.size) {
+    let best,
+      score = -1;
+    for (const [g, req] of edges) {
+      if (req.size) continue;
+      const value =
+        (!result.length && g.z === 'freporte' ? 40 : 0) +
+        (g === fixed ? 1e4 : 0) +
+        (last === g.z ? 500 : 0) +
+        (region(last) >= 0 && region(last) === region(g.z) ? 16 : 0) +
+        g.batch.length;
+      if (value > score) {
+        best = g;
+        score = value;
+      }
+    }
+    if (!best) throw Error('Invalid stop order');
+    const oracle = best.batch.findIndex((t) => t.id === 'PAL16');
+    if (oracle > 0 && best.batch.some((t) => t.id === 'Q4'))
+      best.batch.unshift(...best.batch.splice(oracle, 1));
+    edges.delete(best);
+    for (const req of edges.values()) req.delete(best);
+    if (best.z === last && result.length) result.at(-1).batch.push(...best.batch);
+    else result.push(best);
+    last = best.z;
+  }
+  // Order independent Sky objectives by island. Keep the turn-ins after their drops.
+  const islands = [
+    'E11',
+    'M3',
+    'W10',
+    'NEC13',
+    'NEC14',
+    'MAG32',
+    'RNG28',
+    'NEC15',
+    'SHD3',
+    'W11',
+    'MAG33',
+    'NEC16',
+    'MAG34',
+    'MAG35',
+    'PAL18',
+    'NEC21',
+  ];
+  for (const g of result)
+    if (g.z === 'airplane') {
+      g.batch.sort((a, b) => islands.indexOf(a.id) - islands.indexOf(b.id));
+    }
+  return result;
+}
+function ancestors(t) {
+  const ids = new Set();
+  function visit(x) {
+    for (const id of x.dep)
+      if (!ids.has(id)) {
+        ids.add(id);
+        visit(byId[id]);
+      }
+  }
+  visit(t);
+  return ids;
+}
+function parseGameFiles(texts) {
+  const stock = new Map(),
+    achievements = new Set(),
+    notes = new Set();
+  let recognized = false;
+  for (const raw of texts) {
+    const lines = raw.replace(/^\uFEFF/, '').split(/\r?\n/);
+    const inventory = /^Location\tName\tID\tCount/i.test(lines[0]);
+    if (inventory) recognized = true;
+    for (const line of lines) {
+      const [loc, name, id, count] = line.split('\t');
+      if (!name) continue;
+      if (inventory) {
+        if (/^(Augmentation|Exaltation)/i.test(loc) || /\(Exaltation\)/i.test(name) || !Number(id)) continue;
+        let item = normalize(name);
+        if (item === 'skyiron shard') item = 'shard of skyiron';
+        if (item === 'a metal pipe' || item === 'metal pipe') {
+          notes.add('pipe');
+          continue;
+        }
+        if (item === 'celestial fists' && !/hands|equipment/i.test(loc)) {
+          notes.add('book');
+          continue;
+        }
+        if (want.has(item)) stock.set(item, (stock.get(item) || 0) + Math.max(1, parseInt(count) || 1));
+      } else {
+        const label = normalize(name).replace('shadowknight', 'shadow knight');
+        for (const c of codes)
+          if (label === normalize(CLASSES[c][0]) + ' epic 1.0') {
+            recognized = true;
+            if (loc === 'C') achievements.add(c);
+          }
+      }
+    }
+  }
+  return { stock, achievements, notes, recognized };
+}
+function readBackup(raw) {
+  const o = JSON.parse(raw);
+  if (
+    o.format !== 'epic-atlas/1' ||
+    !Array.isArray(o.marks) ||
+    !Array.isArray(o.selected) ||
+    !o.selected.length ||
+    o.selected.some((c) => !codes.includes(c)) ||
+    o.marks.some((x) => !flags.has(x))
+  )
+    throw Error('Invalid data');
+  return { selected: [...new Set(o.selected)], marks: new Set(o.marks) };
+}

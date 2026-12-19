@@ -1,0 +1,351 @@
+'use strict';
+const cache = new Map();
+let view = null;
+const travel = {
+  airplane: [
+    'Click the East Freeport bay sphere at −419,−1205. From island 1 buy Efreeti’s Key at 1386,601 for the quest room pad 1612,533. Return at 1471,646. For outer islands clear the princess for Key of the Misplaced. Use the pad at 1360,370. Island 2 Protector of Sky → Key of Misfortune. 3 Gorgalosk → Key of Beasts. 4 Keeper of Souls → Avian Key. 5 Spiroc Lord → Key of the Swarm. 6 kill central Bzzazzt and follow splits through Bazzt Zzzt for Key of Scale. Use each exit below. Get keys before the Necromancer moves the princess.',
+    'East Freeport 海湾 −419,−1205 点球进入。一岛 1386,601 买 Efreeti’s Key，1612,533 去任务房，1471,646 返回。外岛先杀公主拿 Key of the Misplaced，点 1360,370。二岛 Protector of Sky 给 Key of Misfortune，三岛 Gorgalosk 给 Key of Beasts，四岛 Keeper of Souls 给 Avian Key，五岛 Spiroc Lord 给 Key of the Swarm。六岛杀中央 Bzzazzt，沿分裂链打到 Bazzt Zzzt 拿 Key of Scale。逐岛按下方出口走。死灵叫走公主前先拿钥匙。',
+  ],
+  hateplane: [
+    'Oasis tower −379,411,131. Sword for normal zone, Hail voidling and say {danger} for raid. Gate out.',
+    'Oasis 塔顶 −379,411,131。普通区点剑，团本 Hail voidling 说 {danger}。用 Gate 离开。',
+  ],
+  fearplane: [
+    'Feerrott −2336,2607. One-way gate for normal Fear. Hail voidling and say {danger} for raid. Bring Gate.',
+    'Feerrott −2336,2607。普通区走单向门，团本 Hail voidling 说 {danger}。准备 Gate。',
+  ],
+  citymist: [
+    'Emerald Jungle 301,−1913. Captain of the Guard near −101,−540 drops A Stone Key for palace 0,337. Key of Torsis or lockpick for elevator at 0,442.',
+    'Emerald Jungle 301,−1913 进入。−101,−540 附近 Captain of the Guard 掉 A Stone Key，开 0,337 的宫殿门。0,442 电梯用 Key of Torsis 或开锁。',
+  ],
+  chardok: [
+    'Burning Woods 7040,−4148. Normal bridge for betrayer. Click door −520,824 for Royals. Bring lockpicking at −651,1129.',
+    'Burning Woods 7040,−4148 进入。普通桥区打叛徒，点 −520,824 城堡门开王室。−651,1129 需要开锁。',
+  ],
+  kedge: [
+    'Dive at −1200,−1011 in Dagnor’s Cauldron with water breathing. Inside Hail voidling and say {danger} for raid.',
+    'Dagnor’s Cauldron −1200,−1011 水呼吸下潜。进去后 Hail voidling 说 {danger} 开团本。',
+  ],
+  hole: [
+    'Toxxulia −2598,−420 → Paineel 605,−943. Use Hole Key at submerged door or get help opening it.',
+    'Toxxulia −2598,−420 进 Paineel，605,−943 水下门用 Hole Key 或请人开门。',
+  ],
+  karnor: [
+    'Enter from Dreadlands 599,−1865. See the voidling for the Drusella raid. Verify the boss before committing to a lockout.',
+    '从 Dreadlands 599,−1865 进入。找 voidling 选 Drusella 团本，锁定前核对首领。',
+  ],
+  sebilis: [
+    'Enter from Trakanon’s Teeth −1551,−4745. Check raid availability before clearing to Trakanon.',
+    '从 Trakanon’s Teeth −1551,−4745 进入。打 Trakanon 前查团本锁定。',
+  ],
+  timorous: [
+    'From Butcherblock dock 852,3179 or Oasis 883,−833. Hidden cove tunnel at −11530,−3728.',
+    '从 Butcherblock 852,3179 或 Oasis 883,−833 乘船。隐湾水下入口 −11530,−3728。',
+  ],
+  skyfire: [
+    'Guardians of the Peak raid at 2714,2889 near VP, Hail voidling and say {danger}. Keep this separate from the normal Cleric event.',
+    'VP 门前 2714,2889 找 voidling 说 {danger} 开三龙团本。牧师事件在普通区单独做。',
+  ],
+};
+let origin = '';
+function traverse(from, to) {
+  const visited = new Set([to]);
+  const paths = [[to, []]];
+  for (const [target, chain] of paths) {
+    if (target === from) return chain;
+    for (const [name, ...p] of GATES[target] || []) {
+      if (visited.has(name)) continue;
+      visited.add(name);
+      paths.push([name, [[name, p, target], ...chain]]);
+    }
+  }
+  return null;
+}
+function directions(from, to) {
+  const legs = from ? traverse(from, to) : GATES[to].map(([name, ...p]) => [name, p, to]);
+  if (!legs)
+    return L(
+      'No mapped route. Gate or port to a nearby zone, then choose that origin.',
+      '没有连通的标记路线。回城或传到邻区后重选起点。',
+    );
+  if (!legs.length) return L('Already in this zone.', '已在本区。');
+  return (
+    '<p>' +
+    L(
+      'Use these coordinates in the departure zone. Check keys, faction and transport availability.',
+      '在出发区域前往下列坐标。注意门锁、阵营和船运条件。',
+    ) +
+    '</p>' +
+    legs
+      .map(
+        ([name, p, dest]) =>
+          '<p>' + link(name) + ' <span class="loc">' + p.join(', ') + '</span> → ' + link(dest) + '</p>',
+      )
+      .join('')
+  );
+}
+function access(z) {
+  const to = ZONES[z];
+  return (
+    '<details><summary>' +
+    L('How to get here', '如何到达') +
+    '</summary><select id="from" style="max-width:100%;margin-top:8px">' +
+    option('', L('All nearby entrances', '所有相邻入口'), !origin) +
+    Object.keys(GATES)
+      .sort()
+      .map((s) => option(s, s, s === origin))
+      .join('') +
+    '</select><div id="legs">' +
+    directions(origin, to) +
+    '</div></details>'
+  );
+}
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'from') {
+    origin = e.target.value;
+    $('#legs').innerHTML = directions(origin, ZONES[byId[focus].z]);
+  }
+});
+function panel() {
+  const t = byId[focus];
+  if (!t) {
+    $('#atlas').innerHTML = '';
+    return;
+  }
+  const z = t.z,
+    peers = QUESTS.filter(
+      (x) => x.z === z && selected.includes(x.c) && x !== t && !done(x) && relevant(x, marks),
+    );
+  const loaded = typeof MAPS !== 'undefined';
+  const exits = loaded ? MAPS[z][0] : [];
+  $('#atlas').innerHTML =
+    '<div class="row"><div><div class="over">' +
+    L('Zone atlas', '区域地图') +
+    '</div><h3>' +
+    link(ZONES[z]) +
+    '</h3></div>' +
+    tip('expand', 'expand', L('Expand map', '放大地图')) +
+    '</div>' +
+    '<div id="mapwrap"><canvas aria-label="' +
+    E(ZONES[z]) +
+    '"></canvas><div class="north">N<img src="rose.svg" alt=""></div><div class="zoom">' +
+    act('zoom:+', '+') +
+    act('zoom:-', '−') +
+    tip('fit', 'expand', L('Fit zone', '查看全区')) +
+    '</div><output>/loc Y, X, Z</output></div>' +
+    '<div class="details"><div class="row">' +
+    badge(t.c) +
+    '<b>' +
+    reference(t) +
+    '</b></div>' +
+    (t.p.length
+      ? '<div class="points">' +
+        t.p.map((p, i) => act('point:' + i, '<em>' + (i + 1) + '</em>' + p.join(', '), 'loc')).join('') +
+        '</div>'
+      : '') +
+    '<small>' +
+    (!t.p.length
+      ? L(
+          'Zone-wide or no verified pin. Use the landmarks in this step.',
+          '全区适用或无可靠定点，请按步骤中的地标寻找。',
+        )
+      : t.area
+        ? L('Dashed rings mark search areas, not spawn guarantees.', '虚圈为搜索范围，刷新位置可能变化。')
+        : L('Select a coordinate to zoom. North and west are positive.', '点击坐标放大。北、西为正。')) +
+    '</small></div>' +
+    access(z) +
+    (travel[z]
+      ? '<details><summary>' +
+        L('Access & keys', '入口与钥匙') +
+        '</summary><p>' +
+        rich(L(...travel[z])) +
+        '</p></details>'
+      : '') +
+    (exits.length
+      ? '<details><summary>' +
+        L('Exits & portals', '出口与传送') +
+        ' · ' +
+        exits.length +
+        '</summary>' +
+        exits
+          .map((a, i) =>
+            act('exit:' + i, E(a[3]) + '<small>' + a.slice(0, 3).join(', ') + '</small>', 'peer'),
+          )
+          .join('') +
+        '</details>'
+      : '') +
+    '<div class="over peers">' +
+    L('Also in this zone', '同区待办') +
+    ' · ' +
+    peers.length +
+    '</div>' +
+    peers
+      .map((x) => act('jump:' + x.id, badge(x.c) + E(x.n) + (need(x).length ? '' : '<i>●</i>'), 'peer'))
+      .join('') +
+    '<div class="source">' +
+    wikiClass(t.c) +
+    ' ↗ · ' +
+    act('help', L('Guide & sources', '指南与来源'), 'text') +
+    '</div>';
+  if (loaded) mountMap(t, peers);
+}
+function mountMap(t, peers) {
+  const canvas = $('canvas'),
+    wrap = $('#mapwrap'),
+    ctx = canvas.getContext('2d');
+  const z = t.z;
+  if (!cache.has(z)) {
+    const bytes = Uint8Array.from(atob(MAPS[z][1]), (v) => v.charCodeAt(0)),
+      v = new DataView(bytes.buffer),
+      edges = [];
+    let x0 = Infinity,
+      x1 = -Infinity,
+      y0 = Infinity,
+      y1 = -Infinity;
+    for (let i = 0; i < bytes.length; i += 10) {
+      const [x, y, b, c, h] = [0, 2, 4, 6, 8].map((j) => v.getInt16(i + j, true) * (j === 8 ? 8 : 2));
+      x0 = Math.min(x0, x, b);
+      x1 = Math.max(x1, x, b);
+      y0 = Math.min(y0, y, c);
+      y1 = Math.max(y1, y, c);
+      edges.push([x, y, b, c, h]);
+    }
+    if (cache.size > 5) cache.delete(cache.keys().next().value);
+    cache.set(z, { edges, x0, x1, y0, y1 });
+  }
+  const { edges, x0, x1, y0, y1 } = cache.get(z);
+  let cx,
+    cy,
+    k,
+    floor,
+    marker,
+    drag,
+    lastHit = [],
+    w,
+    h;
+  function size() {
+    w = canvas.clientWidth;
+    h = canvas.clientHeight;
+  }
+  function fit() {
+    size();
+    cx = (x0 + x1) / 2;
+    cy = (y0 + y1) / 2;
+    k = Math.min((w - 36) / (x1 - x0), (h - 38) / (y1 - y0));
+    floor = null;
+    marker = null;
+    draw();
+  }
+  function point(p, exit = false) {
+    size();
+    cx = -p[1];
+    cy = -p[0];
+    floor = p[2];
+    marker = exit ? p : null;
+    k = Math.max(k, Math.min(w, h) / (Math.max(x1 - x0, y1 - y0) > 8000 ? 1600 : 480));
+    draw();
+  }
+  function zoom(f, x = w / 2, y = h / 2) {
+    const prev = k;
+    k = Math.min(9, Math.max(0.003, k * f));
+    cx += (x - w / 2) * (1 / prev - 1 / k);
+    cy += (y - h / 2) * (1 / prev - 1 / k);
+    draw();
+  }
+  function draw() {
+    size();
+    if (!w || !h) return;
+    const d = Math.min(devicePixelRatio, 2);
+    canvas.width = w * d;
+    canvas.height = h * d;
+    ctx.scale(d, d);
+    const X = (x) => (x - cx) * k + w / 2,
+      Y = (y) => (y - cy) * k + h / 2;
+    const bounds = [cx - w / 2 / k, cx + w / 2 / k, cy - h / 2 / k, cy + h / 2 / k];
+    const lines = [new Path2D(), new Path2D()];
+    for (const [a, b, c, e, f] of edges) {
+      if (c < bounds[0] || a > bounds[1] || Math.max(b, e) < bounds[2] || Math.min(b, e) > bounds[3])
+        continue;
+      const path = lines[floor != null && Math.abs(floor - f) > 55 ? 0 : 1];
+      path.moveTo(X(a), Y(b));
+      path.lineTo(X(c), Y(e));
+    }
+    ctx.lineWidth = 1.1;
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = light ? '#577567' : '#8eb8b1';
+    ctx.globalAlpha = 0.21;
+    ctx.stroke(lines[0]);
+    ctx.globalAlpha = 0.83;
+    ctx.stroke(lines[1]);
+    ctx.globalAlpha = 1;
+    lastHit = [];
+    function pin(p, n, id, area) {
+      const x = X(-p[1]),
+        y = Y(-p[0]);
+      const col = n ? '#f5c575' : '#59cdbc';
+      if (area) {
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.arc(x, y, 18, 0, Math.PI * 2);
+        ctx.strokeStyle = col;
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.beginPath();
+      ctx.arc(x, y, n ? 10 : 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = col;
+      ctx.fill();
+      ctx.strokeStyle = '#142028';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+      if (n) {
+        ctx.fillStyle = '#131f29';
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 12px system-ui';
+        ctx.fillText(n, x, y + 4);
+      }
+      lastHit.push({ x, y, id, p });
+    }
+    for (const peer of peers) for (const p of peer.p) pin(p, '', peer.id);
+    t.p.forEach((p, i) => pin(p, i + 1, t.id, t.area));
+    if (marker) pin(marker, '✦', t.id);
+    $('output').textContent = floor == null ? '/loc  Y, X, Z' : 'Z ≈ ' + floor + '  ±55';
+  }
+  canvas.onwheel = (e) => {
+    e.preventDefault();
+    zoom(e.deltaY < 0 ? 1.25 : 0.8, e.offsetX, e.offsetY);
+  };
+  canvas.onpointerdown = (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    drag = [e.clientX, e.clientY, cx, cy];
+  };
+  canvas.onpointermove = (e) => {
+    if (drag) {
+      cx = drag[2] - (e.clientX - drag[0]) / k;
+      cy = drag[3] - (e.clientY - drag[1]) / k;
+      draw();
+    } else
+      $('output').textContent =
+        '/loc ' +
+        Math.round(-cy - (e.offsetY - h / 2) / k) +
+        ', ' +
+        Math.round(-cx - (e.offsetX - w / 2) / k);
+  };
+  canvas.onpointercancel = () => (drag = null);
+  canvas.onpointerup = (e) => {
+    if (drag && Math.hypot(e.clientX - drag[0], e.clientY - drag[1]) < 5) {
+      const hit = lastHit.reverse().find((m) => Math.hypot(e.offsetX - m.x, e.offsetY - m.y) < 11);
+      if (hit) {
+        if (hit.id !== t.id) move(hit.id);
+        else point(hit.p);
+      }
+    }
+    drag = null;
+  };
+  view = { fit, zoom, point, draw };
+  fit();
+}
+window.addEventListener('resize', () => view?.fit());
+window.addEventListener('DOMContentLoaded', () => {
+  if (typeof MAPS !== 'undefined') panel();
+});
