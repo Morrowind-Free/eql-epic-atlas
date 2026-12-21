@@ -22,7 +22,7 @@ A bilingual field guide and route planner for all 16 EverQuest Legends epic ques
 
 ## Imports & privacy
 
-Open Dragon’s Hoard at a banker before exporting. Select one inventory file and one achievements file, together or separately. Review the proposed changes. Use a fresh export after changing loadouts. Completed achievements use the `C` marker. Identical items used by different classes need separate assignments. Upgrades such as `+4` are recognized. Exaltations, unidentifiable pipes and ambiguous books do not automatically count.
+Select one inventory file and one achievements file, together or separately. To include items from Dragon’s Hoard, open it at a banker before exporting inventory. Review the proposed changes. Use a fresh export after changing loadouts. Completed achievements use the `C` marker. Identical items used by different classes need separate assignments. Upgrades such as `+4` are recognized. Exaltations, unidentifiable pipes and ambiguous books do not automatically count.
 
 ```text
 /outputfile inventory
@@ -38,6 +38,8 @@ December 2026 Kunark snapshot. Cross-checks use the [official epic overview](htt
 - Drusella Sathir drops Pulsing Green Stone and Gnarled Staff. Plan separate Lore stone pickups. Trakanon drops Undead Dragongut Strings. Magician completion grants Manifest Elements.
 - The [Warrior checklist](https://eqlwiki.com/Warrior_Epic_Quest) offers two ways to obtain Ancient Sword Blade. Only the trade route needs a keg, a block of ice and two Rebreathers. For [SoulFire](https://eqlwiki.com/Zimel%27s_Blades_%28SoulFire%29), give Tykar four champagnes and save the juice and goo for the prisoner.
 - For [Shaman](https://eqlwiki.com/Shaman_Epic_Quest), check faction after Neh. At ally, do S21 before leaving City of Mist. Otherwise turn in the diary at S20 first. Complete both and verify maximum faction before S22.
+- For a [fresh three-class run](https://eqlegendstools.com/epic-quests/), finish Wizard WIZ13, then Shadow Knight SHD16–17, before starting Shaman trades at S2. If Shaman faction trades are already marked, the planner prioritizes S22 to protect accumulated True Spirit faction from a loss or reset. Verify actual faction in game.
+- Druid and Ranger routes stagger [Ancient Pattern](https://eqlwiki.com/Ancient_Pattern) and Pulsing Green Stone pickups. If a Ranger pickup is already marked, the route uses it before obtaining the Druid copy.
 - Dashed pins mark search areas. Patrols, instancing and some older map labels can disagree. Faydedar's entry, broodling instance behavior and specific faction replies need further confirmation. Follow current NPC responses. The guide has not been play-tested end to end on every class.
 
 ## Development

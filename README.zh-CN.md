@@ -22,7 +22,7 @@
 
 ## 导入与隐私
 
-在银行打开 Dragon’s Hoard 后导出。背包和成就文件各选一份，可一起或分开导入，确认前请核对拟更新的进度。切换栏位后建议重新导出。只识别标记为 `C` 的已完成史诗成就。跨职业同名物品需分别分配。支持识别 `+4` 等强化后缀。强化物、来源不明的同名管和无法区分的同名书不会自动勾选。
+背包和成就文件各选一份，可一起或分开导入。若要包含 Dragon’s Hoard 中的物品，请在导出背包前到银行打开它。确认前请核对拟更新的进度。切换栏位后建议重新导出。只识别标记为 `C` 的已完成史诗成就。跨职业同名物品需分别分配。支持识别 `+4` 等强化后缀。强化物、来源不明的同名管和无法区分的同名书不会自动勾选。
 
 ```text
 /outputfile inventory
@@ -38,6 +38,8 @@
 - Drusella Sathir 掉落绿石（Pulsing Green Stone）和盘曲杖（Gnarled Staff）。绿石有 Lore 限制，需分次取得。诗人琴弦（Undead Dragongut Strings）可从 Trakanon 获得。法师完成任务后自动学会 Manifest Elements。
 - [战士剑刃](https://eqlwiki.com/Warrior_Epic_Quest)可击杀或交换取得。只有交换时才需要酒桶、冰块和两件水下呼吸器。[圣骑士火剑](https://eqlwiki.com/Zimel%27s_Blades_%28SoulFire%29)在酒馆只交四瓶香槟，果汁和食物留给囚犯。
 - [萨满](https://eqlwiki.com/Shaman_Epic_Quest)击杀 Neh 后先查阵营。已达 ally 就在雾城顺路做 S21，否则先去 S20 交日记。两步都完成且阵营达到上限后再交 S22。
+- [三职业联跑](https://eqlegendstools.com/epic-quests/)从零开始时，先做巫师 WIZ13，再做暗影骑士 SHD16–17，最后从 S2 开始萨满交付。若已勾选萨满阵营交付，规划器会优先安排 S22，避免已积累的 True Spirit 阵营值被扣减或重置。路线依据勾选记录，实际阵营以游戏内为准。
+- 德鲁伊和游侠联跑时，规划器会错开[图样](https://eqlwiki.com/Ancient_Pattern)和绿石的获取。若已为游侠取得其中一件，先用掉该件再取德鲁伊的那一份。
 - 虚圈标出搜索范围。巡逻、实例和旧图层可能存在差异。Faydedar 入口、幼蜥触发模式和个别阵营答复仍需核实。以当前游戏提示为准。未对每个职业逐步通关实测。
 
 ## 开发

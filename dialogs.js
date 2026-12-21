@@ -77,8 +77,8 @@ function guide() {
       L('Before you travel', '出发前') +
       '</h3><p>' +
       L(
-        'Keep the quest class in your active loadout when talking or trading. Aim for 46+, 50 for Enchanter and Rogue. Bring water breathing, levitation, lockpicking and room for containers. Check loot filters, retrieve equipment and remove Exaltations you want to keep. Use private instances for contested triggers.',
-        '对话和交付时把对应职业放进当前栏。建议 46 级以上，附魔和盗贼 50 级。备水呼吸、漂浮、开锁和空容器位。检查拾取过滤，取出装备，拆下想保留的强化。争抢触发时优先开私人实例。',
+        'Keep the quest class in your active loadout for dialogue and trades. Aim for level 46 or higher, or 50 for Enchanters and Rogues. Plan for water breathing, levitation, lockpicking and space for quest containers as needed. If a trade consumes equipment, remove any Exaltations you want to keep before handing it in. Private instances can help with contested spawns.',
+        '对话和交付时把对应职业放进当前栏。建议达到 46 级，附魔师和盗贼建议达到 50 级。按路线需要准备水下呼吸、漂浮和开锁手段，并为任务容器预留空位。若交付会消耗装备，可提前拆下想保留的强化物。多人争抢任务目标时可开私人实例。',
       ) +
       '</p><p>' +
       L(
@@ -87,8 +87,18 @@ function guide() {
       ) +
       '</p><p>' +
       L(
-        'After Renux and the General, tick your dagger and quill at R12. Missing drops activate D and Q recovery. Keep two Ghoulbanes and reserve separate dragon scales. Spend a Lore stone before looting the next. Finish Shaman before Wizard and Shadow Knight, and verify Truespirit between final trades.',
-        '打完 Renux 和将军后在 R12 勾已有匕首和羽笔，缺件才走 D、Q 补救。Ghoulbane 要各一把，龙鳞分开留。Lore 绿石先交再拿。先萨满后巫师和暗骑，各次最终交付间重新核实 Truespirit。',
+        'For Rogue, mark any dagger or quill drops from Renux and the General at R12. The D steps provide the dagger and the Q steps provide the quill if needed.',
+        '盗贼击杀 Renux 和将军后，可在 R12 勾选掉落的匕首或羽笔。未掉落的匕首可通过 D 组步骤兑换，羽笔可通过 Q 组步骤兑换。',
+      ) +
+      '</p><p>' +
+      L(
+        'When combining epics, count each hand-in separately. Paladin and Shadow Knight each need a Ghoulbane. Warrior and Bard each need Red Dragon Scales. For Druid and Ranger, use the first Ancient Pattern before obtaining another. Do the same for Pulsing Green Stone.',
+        '多职业联跑时，按交付次数准备材料。圣骑士和暗影骑士各需一把 Ghoulbane，战士和诗人各需一片红龙鳞。德鲁伊和游侠联跑时，Ancient Pattern 和 Pulsing Green Stone 都建议用完一份再取下一份。',
+      ) +
+      '</p><p>' +
+      L(
+        'The Wizard and Shadow Knight finales can lower or reset True Spirit faction. For a fresh run of all three epics, the route schedules WIZ13, then SHD16–17, then the Shaman trades starting at S2. If Shaman trades are already marked, it prioritizes S22 before those finales. Recheck faction in game before each trade.',
+        '巫师和暗影骑士的最终交付可能降低或重置 True Spirit 阵营值。三职业从头联跑时，路线先安排 WIZ13，再做 SHD16–17，之后从 S2 开始萨满交付。若已记录萨满阵营交付，路线会优先安排 S22，以保留已积累的阵营值。每次交付前仍需在游戏内确认阵营。',
       ) +
       '</p><h3>' +
       L('Maps & evidence', '地图与依据') +
@@ -118,8 +128,8 @@ function importDialog() {
     L('Import progress', '导入进度'),
     '<p>' +
       L(
-        'At a banker open Dragon’s Hoard. Run both commands, then choose the resulting Inventory.txt and Achievements.txt exports, or a single Atlas JSON backup.',
-        '在银行打开 Dragon’s Hoard。依次执行下列命令，选择生成的 Inventory.txt 和 Achievements.txt，或单独选择一份 Atlas JSON 备份。',
+        'Run the command for each file you want to import. To include Dragon’s Hoard, open it at a banker before exporting inventory. Choose Inventory.txt, Achievements.txt or both. To restore an Atlas JSON backup, select it on its own.',
+        '按需执行下方命令，选择生成的 Inventory.txt、Achievements.txt 或两份文件。若要包含 Dragon’s Hoard 中的物品，请在导出背包前到银行打开它。恢复 Atlas JSON 备份时请单独选择备份文件。',
       ) +
       '</p>' +
       rich('{/outputfile inventory} {/outputfile achievements}') +

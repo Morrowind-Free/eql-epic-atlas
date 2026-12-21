@@ -25,8 +25,19 @@ const {
 );
 assert.equal(codes.length, 16);
 assert.equal(QUESTS.length, Object.keys(byId).length);
+// Bank landmarks are useful. Advice about a player's stored items or loot settings is not.
+function checkGuideCopy(text, source) {
+  assert.doesNotMatch(text, /自动(?:出售|卖出?)|拾取过滤|auto[- ]?sell|loot filters?/i, source);
+  assert.doesNotMatch(text, /查包|[查核]背包|银行(?:里)?(?:查|是否|还有)|装备钥匙环/, source);
+  assert.doesNotMatch(
+    text,
+    /gear storage|tradeskill depot|check (?:your |the )?(?:bank|bags|inventory)\b/i,
+    source,
+  );
+}
 for (const t of QUESTS) {
   assert(CLASSES[t.c] && ZONES[t.z] && MAPS[t.z][1] && t.en && t.zh, t.id);
+  checkGuideCopy(t.zh + '\n' + t.en, t.id);
   assert(!/[\u4e00-\u9fff]/.test(t.en), t.id);
   const commands = (text) => Array.from(text.matchAll(/\{([^{}]+)\}/g), (m) => m[1]);
   assert.deepEqual(commands(t.en), commands(t.zh), 'Bilingual commands ' + t.id);
@@ -67,6 +78,7 @@ for (const c of codes) verify([c], new Set());
 for (const [id, phrases] of Object.entries({
   RNG1: ['What action should I take?'],
   DRU1: ['I will take action'],
+  BER2: ['defeat'],
   BER7: ['I am ready.', 'Never control the rage?', 'Face one?', 'Enraged essence?'],
   NEC11: ['I have a symbol of testing'],
   M3: ['I am prepared'],
@@ -89,6 +101,14 @@ for (const [first, last] of [
   ['S19', 'MAG13'],
   ['M3', 'NEC21'],
   ['W10', 'NEC21'],
+  ['E5', 'R7'],
+  ['R11', 'MAG1'],
+  ['SHD7', 'WIZ13'],
+  ['SHD13', 'WIZ13'],
+  ['SHD14', 'WIZ13'],
+  ['WIZ13', 'SHD16'],
+  ['WIZ13', 'S2'],
+  ['SHD17', 'S2'],
 ]) {
   const a = byId[first], b = byId[last];
   const pair = [a.c, b.c];
@@ -104,6 +124,33 @@ assert(shaman.some((g) => ['S19', 'S21'].every((id) => g.batch.includes(byId[id]
 assert.equal(required(byId.S21, ['SHM'], new Set(['S19', 'S9'])).length, 0);
 assert(required(byId.S22, ['SHM'], new Set(['S21'])).includes('S20'));
 assert(required(byId.S22, ['SHM'], new Set(['S20'])).includes('S21'));
+// Only the faction hand-ins count as starting Shaman, not a standalone drop.
+const trio = ['WIZ', 'SHD', 'SHM'];
+function ordered(selected, marks, expected) {
+  const steps = verify(selected, new Set(marks)).flatMap((g) => g.batch.map((t) => t.id));
+  assert.deepEqual([...steps].filter((id) => expected.includes(id)), expected);
+}
+for (const progress of [[], ['S9.0', 'S15', 'S16']]) {
+  ordered(trio, progress, ['WIZ13', 'SHD16', 'SHD17', 'S2', 'S22']);
+}
+for (const progress of [['S2'], ['S20'], ['S21.0']]) {
+  ordered(trio, progress, ['S22', 'WIZ13', 'SHD16', 'SHD17']);
+}
+// Imported intermediate outputs do not prove the other items are ready.
+for (const [id, marked, requiredIds] of [
+  ['C13', 'C12', ['C10']],
+  ['C14', 'C13.0', ['C6', 'C9']],
+  ['M14', 'M13', ['M9']],
+]) {
+  assert.deepEqual(Array.from(required(byId[id], [byId[id].c], new Set([marked]))), requiredIds);
+}
+const pair = ['DRU', 'RNG'];
+for (const [pickup, use] of [[16, 23], [25, 26]]) {
+  const druid = 'DRU' + pickup, ranger = 'RNG' + pickup;
+  ordered(pair, [], [druid, 'DRU' + use, ranger, 'RNG' + use]);
+  ordered(pair, [ranger + '.0'], ['RNG' + use, druid, 'DRU' + use]);
+  assert(!required(byId[druid], pair, new Set([ranger, 'DRU' + use])).includes('RNG' + use));
+}
 verify(codes, new Set(['RNG25']));
 verify(codes, new Set(['D4', 'Q5', 'WIZ']));
 assert.equal(realSlot(byId.R12, 0), 'R12.0');
@@ -181,4 +228,10 @@ click('mark:D4');
 assert(remaining().includes('D1'));
 click('mark:R12.0');
 assert(!remaining().includes('D1'));
+element.open = true;
+vm.runInContext(fs.readFileSync('dialogs.js', 'utf8'), context);
+for (const zh of [true, false]) {
+  vm.runInContext(`zh = ${zh}; guide();`, context);
+  checkGuideCopy(element.innerHTML, zh ? '使用指南' : 'Field guide');
+}
 console.log('OK');

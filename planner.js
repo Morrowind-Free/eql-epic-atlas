@@ -31,6 +31,9 @@ function complete(t, marks) {
     (t.items.length > 0 && t.items.every((_, i) => marks.has(slot(t, i))))
   );
 }
+// Both classes use the pattern at the wheel and the green stone at Foloal.
+const loreTrades = { DRU16: 23, RNG16: 23, DRU25: 26, RNG25: 26 };
+const spiritTrades = ['S2', 'S5', 'S7', 'S10', 'S11', 'S13', 'S17', 'S18', 'S19', 'S20', 'S21'];
 function required(t, selected, marks) {
   const ids = t.dep.slice();
   if (t.id === 'R12') ids.push('D4', 'Q5');
@@ -43,14 +46,26 @@ function required(t, selected, marks) {
     if (selected.includes('MNK')) ids.push('M3');
     if (selected.includes('WAR')) ids.push('W10');
   }
-  if (t.id === 'WIZ12' || t.id === 'SHD16') {
-    if (selected.includes('SHM')) ids.push('S22');
-    if (t.id === 'SHD16' && selected.includes('WIZ')) ids.push('WIZ13');
+  // Do the friendly hand-ins before a different epic lowers the same faction.
+  if (t.id === 'R7' && selected.includes('ENC')) ids.push('E5');
+  if (t.id === 'MAG1' && selected.includes('ROG')) ids.push('R11');
+  if (t.id === 'WIZ13' && selected.includes('SHD')) ids.push('SHD7', 'SHD13', 'SHD14');
+  if (t.id === 'SHD16' && selected.includes('WIZ')) ids.push('WIZ13');
+  // Start building True Spirit after the Wizard loss and Shadow Knight reset.
+  // If Shaman trades have already started, protect that progress through S22.
+  const beforeReset = t.id === 'SHD16' && !complete(byId.SHD17, marks);
+  if (selected.includes('SHM') && (spiritTrades.includes(t.id) || t.id === 'WIZ13' || beforeReset)) {
+    const started = spiritTrades.some((id) => complete(byId[id], marks));
+    if (started && t.c !== 'SHM') ids.push('S22');
+    if (!started && t.c === 'SHM') {
+      if (selected.includes('WIZ')) ids.push('WIZ13');
+      if (selected.includes('SHD')) ids.push('SHD17');
+    }
   }
-  // Separate Lore pickups. If a Ranger already has a stone, spend that one first.
-  if (selected.includes('RNG') && selected.includes('DRU')) {
-    if (t.id === 'RNG25' && !complete(t, marks)) ids.push('DRU26');
-    if (t.id === 'DRU25' && complete(byId.RNG25, marks) && !complete(byId.RNG26, marks)) ids.push('RNG26');
+  const trade = loreTrades[t.id];
+  if (trade && selected.includes('RNG') && selected.includes('DRU') && !complete(byId[t.c + trade], marks)) {
+    if (t.c === 'RNG') ids.push('DRU' + trade);
+    else if (complete(byId['RNG' + t.id.slice(3)], marks)) ids.push('RNG' + trade);
   }
   return ids.filter((id) => !complete(byId[id], marks));
 }
