@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const context = vm.createContext({});
-for (const file of ['quests', 'planner', 'maps'])
+for (const file of ['quests', 'travel', 'planner', 'maps'])
   vm.runInContext(fs.readFileSync(file + '.js', 'utf8'), context);
 const {
   QUESTS,
@@ -178,22 +178,24 @@ assert(data.notes.has('book'));
 assert.equal([...data.achievements].join(), 'MAG');
 assert.throws(() => readBackup('{"format":"epic-atlas/1","selected":["MAG"],"marks":["BAD"]}'));
 
-// Exercise the actual click handler and Remaining list with a five-class East Freeport stop.
+// Exercise the real handlers, including partial items, undo and a saved start.
 const handlers = {};
-const element = { classList: { add() {} }, dataset: {} };
+const element = { classList: { add() {} }, dataset: {}, scrollIntoView() {}, close() {} };
+const list = {}, tour = {};
+const five = ['CLR', 'ENC', 'MNK', 'ROG', 'WAR'];
+let saved = JSON.stringify({
+  format: 'epic-atlas/1', selected: five, marks: ['W2', 'E1.0'], start: 'freporte',
+});
 Object.assign(context, {
   navigator: { language: 'zh-CN' },
   localStorage: {
-    getItem: () => JSON.stringify({
-      format: 'epic-atlas/1',
-      selected: ['CLR', 'ENC', 'MNK', 'ROG', 'WAR'],
-      marks: ['W2', 'E1.0'],
-    }),
-    setItem() {},
+    getItem: () => saved,
+    setItem: (_, value) => (saved = value),
   },
   document: {
     documentElement: element,
-    querySelector: () => element,
+    querySelector: (s) => s === '#list' ? list : s === '#tour' ? tour : element,
+    querySelectorAll: () => [],
     addEventListener: (type, fn) => (handlers[type] = fn),
   },
   modal: { close() {} },
@@ -207,6 +209,14 @@ function click(act) {
   const target = { dataset: { act }, closest: (selector) => selector === '[data-act]' ? target : null };
   handlers.click({ target });
 }
+const change = (id, value) => handlers.change({ target: { id, value } });
+function checkFreshPlan() {
+  const { selected, marks } = readBackup(saved);
+  const fresh = verify(selected, marks, JSON.parse(saved).start);
+  const batches = (route) => Array.from(route, (g) => [g.z, ...g.batch.map((t) => t.id)]);
+  assert.deepEqual(batches(vm.runInContext('route', context)), batches(fresh));
+  assert.deepEqual(remaining(), batches(fresh).flatMap(([, ...ids]) => ids));
+}
 const before = remaining();
 assert.deepEqual(before.slice(0, 2), ['E1', 'R2']);
 click('more');
@@ -214,12 +224,14 @@ click('mark:R2.0');
 assert.deepEqual(remaining(), before);
 assert.equal(vm.runInContext('limit', context), 70);
 click('mark:R2.1');
-assert.deepEqual(remaining(), before.filter((id) => id !== 'R2'));
+checkFreshPlan();
+assert(!remaining().includes('R2'));
 assert.equal(vm.runInContext('limit', context), 70);
 click('undo');
 assert.deepEqual(remaining(), before);
 click('mark:R2');
-assert.deepEqual(remaining(), before.filter((id) => id !== 'R2'));
+checkFreshPlan();
+assert(!remaining().includes('R2'));
 click('mark:D4');
 assert(!remaining().includes('D1') && remaining().includes('Q1'));
 click('mark:Q5');
@@ -230,6 +242,70 @@ click('mark:R12.0');
 assert(!remaining().includes('D1'));
 element.open = true;
 vm.runInContext(fs.readFileSync('dialogs.js', 'utf8'), context);
+// Finish the Qeynos stop, then compare the live route with a fresh plan.
+const progress = 'E11 M3 W10 W11 M4 E15 C8 W12 E22 W2 E1 R2 R3 E3 W3 M2 R4 E4 E2 E6 M10 W15 C5'.split(' ');
+context.resume = { selected: five, marks: new Set(progress) };
+vm.runInContext('restore = resume', context);
+click('restore');
+change('start', '');
+assert.equal(JSON.parse(saved).start, '');
+const numbers = (html) => Array.from(html.matchAll(/class="num">([^<]+)/g), (m) => m[1]);
+function checkNumbers() {
+  click('tour');
+  const directory = numbers(element.innerHTML);
+  assert(tour.textContent.endsWith(' · ' + directory.length));
+  assert.deepEqual(directory, directory.map((_, i) => String(i + 1).padStart(2, '0')));
+  const shown = numbers(list.innerHTML);
+  assert(shown.length);
+  assert.deepEqual(shown, directory.slice(0, shown.length));
+}
+for (const id of ['E5', 'R5.0']) {
+  click('mark:' + id);
+  checkFreshPlan();
+  checkNumbers();
+}
+assert.equal(remaining().length, 77);
+// These drops can be collected independently. Only the later trades require them.
+for (const id of ['W4', 'W7', 'E8']) {
+  assert(remaining().includes(id));
+  assert.equal(required(byId[id], five, new Set()).length, 0);
+}
+assert(required(byId.W16, five, new Set(['W8'])).includes('W4'));
+assert(required(byId.W19, five, new Set(['W9', 'W14'])).includes('W7'));
+const route = vm.runInContext('route', context);
+assert.equal(route.length, 48);
+assert(route.some((g) => g.batch.includes(byId.W7) && g.batch.includes(byId.E8)));
+const hops = vm.runInContext('crossings', context);
+assert.equal(hops('everfrost', 'permafrost'), 1);
+assert.equal(hops('feerrott', 'fearplane'), 1);
+assert(hops('fearplane', 'feerrott') > 1);
+// The region-only order for this fixture used 230 mapped crossings and
+// two unmapped exits. Check both so a missing exit can't look like a shortcut.
+const legs = route.slice(1).map((g, i) => hops(route[i].z, g.z));
+const penalty = vm.runInContext('Object.keys(GATES).length', context);
+assert(legs.filter((n) => n === penalty).length <= 2);
+assert(legs.reduce((sum, n) => sum + n, 0) < 230 + 2 * penalty);
+change('status', 'ready');
+checkNumbers();
+change('zone', 'permafrost');
+checkNumbers();
+assert.deepEqual(remaining(), ['W4']);
+click('stop:W4');
+assert.deepEqual(remaining(), ['W4']);
+change('zone', '');
+change('status', 'done');
+assert(!list.innerHTML.includes('0✓'));
+assert.equal(remaining().length, 25);
+change('status', 'open');
+change('start', 'permafrost');
+assert.equal(JSON.parse(saved).start, 'permafrost');
+assert.equal(remaining()[0], 'W4');
+click('mark:W4');
+checkFreshPlan();
+checkNumbers();
+click('undo');
+assert.equal(remaining()[0], 'W4');
+checkFreshPlan();
 for (const zh of [true, false]) {
   vm.runInContext(`zh = ${zh}; guide();`, context);
   checkGuideCopy(element.innerHTML, zh ? '使用指南' : 'Field guide');

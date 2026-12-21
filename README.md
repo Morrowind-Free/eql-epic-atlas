@@ -17,7 +17,7 @@ A bilingual field guide and route planner for all 16 EverQuest Legends epic ques
 1. Tick classes for a combined route. Select a class name to focus it. Open **Completed epics** to mark entire quests. Class counts open step indexes.
 2. Choose an optional starting zone. Use **Stops** to jump ahead. **Ready now** checks recorded prerequisites. It cannot see faction, spawn timers, access keys or raid lockouts.
 3. Tick a step or mark individual items. Marking all outputs completes that step. Supplies marked **Bring** are a packing list. Use **Already here?** to confirm earlier steps. A pickup alone never fills the entire prerequisite tree.
-4. Use **Replan** after a session. It groups compatible objectives into visits, keeps dependent visits in order and favors nearby regions. The result is a heuristic. Adjust for your ports, group, keys and timers.
+4. Completing or reopening a step automatically updates the route. The browser remembers your chosen start. The planner groups compatible objectives, keeps required revisits in order and uses directed map connections to reduce zone crossings. The result is a heuristic. Adjust for your ports, group, keys and timers.
 5. Choose a step for its map. Drag or zoom, click a coordinate to emphasize nearby heights. Gold numbers follow the listed coordinates. Teal dots indicate other objectives. **How to get here** lists neighboring entrances or a path from a chosen zone using mapped connections.
 
 ## Imports & privacy

@@ -19,6 +19,7 @@ let mode = 'route',
   start = '',
   status = 'open',
   route = [],
+  visibleStops = [],
   seen = [],
   limit = 30,
   restore = null,
@@ -177,6 +178,7 @@ try {
   if (raw) {
     const o = JSON.parse(raw);
     ({ selected, marks } = readBackup(raw));
+    if (typeof o.start === 'string' && Object.hasOwn(ZONES, o.start)) start = o.start;
     zh = o.zh;
     light = o.light;
   }
@@ -185,7 +187,7 @@ try {
 }
 function save() {
   try {
-    localStorage.setItem(key, JSON.stringify({ ...backup(), zh, light }));
+    localStorage.setItem(key, JSON.stringify({ ...backup(), zh, light, start }));
   } catch {
     storageError = true;
   }
@@ -200,9 +202,9 @@ function checkpoint() {
   historyStack.push(backup());
   if (historyStack.length > 50) historyStack.shift();
 }
-function replan() {
+function replan(keepLimit = false) {
   route = plan(selected, marks, start);
-  limit = 30;
+  if (!keepLimit) limit = 30;
 }
 const option = (k, v, b) =>
   '<option value="' + E(k) + '" ' + (b ? 'selected' : '') + '>' + E(v) + '</option>';
@@ -367,11 +369,7 @@ function frame() {
         '">' +
         zoneOptions(start, L('Auto start', '自动选起点')) +
         '</select>' +
-        act(
-          'tour',
-          L('Stops', '站点目录') + ' · ' + route.filter((g) => g.batch.some((t) => !done(t))).length,
-          'text',
-        ) +
+        act('tour', '', 'text', 'id="tour"') +
         act('next', L('Next ready', '下一可做') + glyph('arrow', 15), 'text') +
         '</div>'
       : '') +
@@ -478,11 +476,10 @@ function card(t) {
 function list() {
   let groups = [];
   if (mode === 'route') {
-    groups = route.map((g, i) => ({ ...g, i: i + 1 }));
-    const planned = new Set(route.flatMap((g) => g.batch));
+    groups = route.map((g) => ({ ...g }));
     if (status === 'all' || status === 'done') {
       for (const z of Object.keys(ZONES)) {
-        const batch = QUESTS.filter((t) => selected.includes(t.c) && t.z === z && !planned.has(t) && done(t));
+        const batch = QUESTS.filter((t) => selected.includes(t.c) && t.z === z && done(t));
         if (batch.length) groups.push({ z, batch, i: '✓' });
       }
     }
@@ -505,17 +502,25 @@ function list() {
           ).includes(q)),
     );
   }
+  groups = groups.filter((g) => g.batch.length);
+  if (mode === 'route') {
+    // The index and list share numbers after filtering, before pagination.
+    visibleStops = groups;
+    visibleStops.forEach((g, i) => (g.i ??= String(i + 1).padStart(2, '0')));
+    $('#tour').textContent = L('Stops', '站点目录') + ' · ' + visibleStops.length;
+    $('#tour').disabled = !visibleStops.length;
+  }
   seen = groups.flatMap((g) => g.batch);
   let n = 0,
     html = '';
   for (const g of groups) {
-    if (!g.batch.length || n >= limit) continue;
+    if (n >= limit) break;
     const batch = g.batch.slice(0, limit - n);
     html +=
       '<div class="stop">' +
       (g.c
         ? badge(g.c) + '<h3>' + title(g.c) + '</h3>' + act('class:' + g.c, CLASSES[g.c][2], 'text')
-        : '<span class="num">' + String(g.i).padStart(2, '0') + '</span><h3>' + link(ZONES[g.z]) + '</h3>') +
+        : '<span class="num">' + g.i + '</span><h3>' + link(ZONES[g.z]) + '</h3>') +
       '<small>' +
       g.batch.length +
       '</small></div>' +

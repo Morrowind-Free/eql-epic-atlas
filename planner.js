@@ -229,7 +229,76 @@ function consolidate(stops, selected, marks, start) {
     if (g.z === 'airplane') {
       g.batch.sort((a, b) => islands.indexOf(a.id) - islands.indexOf(b.id));
     }
-  return result;
+  return shortenRoute(result, owner, deps, start);
+}
+
+// GATES lists entrances by destination. A reverse breadth-first search gives
+// the fewest zone crossings to each destination, including transit zones.
+const distances = Object.create(null);
+function crossings(from, to) {
+  if (!from || !to || from === to) return 0;
+  if (!distances[to]) {
+    const queue = [ZONES[to]];
+    const hops = new Map([[queue[0], 0]]);
+    for (const zone of queue) {
+      for (const [source] of GATES[zone] || []) {
+        if (hops.has(source)) continue;
+        hops.set(source, hops.get(zone) + 1);
+        queue.push(source);
+      }
+    }
+    // A one-way exit needs unmodelled transport. Prefer any mapped path.
+    const penalty = Object.keys(GATES).length;
+    distances[to] = Object.fromEntries(
+      Object.entries(ZONES).map(([id, name]) => [id, hops.get(name) ?? penalty]),
+    );
+  }
+  return distances[to][from];
+}
+
+// Move whole visits so within-zone ordering and shared hand-ins stay intact.
+// Each move strictly lowers the cost and stays between all prerequisites
+// and dependants. Keep the requested first visit when it was feasible.
+function shortenRoute(stops, owner, deps, start) {
+  if (stops.length < 2) return stops;
+  const first = stops[0].z === start ? 1 : 0;
+  const edges = [];
+  for (const g of stops) for (const t of g.batch) owner.set(t.id, g);
+  for (const [id, needs] of deps) {
+    for (const need of needs) {
+      const a = owner.get(need), b = owner.get(id);
+      if (a !== b) edges.push([a, b]);
+    }
+  }
+  const distance = crossings;
+  const extra = (a, z, b) => distance(a, z) + distance(z, b) - distance(a, b);
+  while (true) {
+    const index = new Map(stops.map((g, i) => [g, i]));
+    const lower = Array(stops.length).fill(first);
+    const upper = Array(stops.length).fill(stops.length);
+    for (const [a, b] of edges) {
+      const i = index.get(a), j = index.get(b);
+      lower[j] = Math.max(lower[j], i + 1);
+      upper[i] = Math.min(upper[i], j);
+    }
+    let best = 0, from, to;
+    for (let i = first; i < stops.length; i++) {
+      const z = stops[i].z;
+      const saved = extra(stops[i - 1]?.z ?? start, z, stops[i + 1]?.z);
+      for (let j = lower[i]; j <= upper[i]; j++) {
+        if (j === i || j === i + 1) continue;
+        const gain = saved - extra(stops[j - 1]?.z ?? start, z, stops[j]?.z);
+        if (gain > best) {
+          best = gain;
+          from = i;
+          to = j;
+        }
+      }
+    }
+    if (!best) return stops;
+    const [visit] = stops.splice(from, 1);
+    stops.splice(to > from ? to - 1 : to, 0, visit);
+  }
 }
 function ancestors(t) {
   const ids = new Set();

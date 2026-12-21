@@ -82,8 +82,8 @@ function guide() {
       ) +
       '</p><p>' +
       L(
-        'Select classes with checkboxes, or click a name to focus it. The count opens a class outline. Use Replan after changing progress. Stops group tasks by dependencies and region. A selected start gets priority if available. Only Ready steps can be done immediately. Allow for travel, keys, raid access, patrols and lockouts.',
-        '勾选职业联跑，点名称单看，点进度数字看目录。进度变化后点击重排，按前置和地理分组。优先从指定的可行区域出发。只有“可做”代表前置已齐。路线不估算传送、钥匙、巡逻和团本锁定时间。',
+        'Select classes with checkboxes, or click a name to focus it. The count opens a class outline. Completing or reopening a step automatically updates the route to reduce zone crossings. Your chosen start is saved and takes priority when available. Only Ready steps can be done immediately. Allow for ports, keys, raid access, patrols and lockouts.',
+        '勾选职业联跑，点名称单看，点进度数字看目录。完成或取消完成步骤后，路线会自动重排，尽量减少跨区次数。指定的起点会保存，有可做任务时优先安排。只有“可做”代表前置已齐。路线不估算传送、钥匙、巡逻和团本锁定时间。',
       ) +
       '</p><p>' +
       L(

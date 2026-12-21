@@ -58,14 +58,13 @@ document.addEventListener('click', (event) => {
     case 'help':
       return guide();
     case 'tour': {
-      const rows = route.map((g, i) => {
-        const ts = g.batch.filter((t) => !done(t) && relevant(t, marks));
-        if (!ts.length) return '';
+      const rows = visibleStops.map((g) => {
+        const ts = g.batch;
         const cc = [...new Set(ts.map((t) => t.c))];
         return act(
           'stop:' + ts[0].id,
           '<span class="num">' +
-            (i + 1) +
+            g.i +
             '</span><span>' +
             E(ZONES[g.z]) +
             '<br><small>' +
@@ -82,8 +81,8 @@ document.addEventListener('click', (event) => {
         L('Route index', '联跑站点目录'),
         '<p>' +
           L(
-            'Stops follow current progress. Replan when you need to regroup remaining work.',
-            '按当前进度列出未完成的站点。需要重新合并地点时，点击重排。',
+            'Stops follow the current filters. The route updates automatically as you complete steps.',
+            '目录与当前筛选一致。完成或取消完成步骤后，路线自动重排。',
           ) +
           '</p><div class="outline">' +
           rows.join('') +
@@ -93,8 +92,6 @@ document.addEventListener('click', (event) => {
     }
     case 'stop':
       modal.close();
-      resetView();
-      render();
       return move(id);
     case 'class':
       return openClass(id);
@@ -171,9 +168,9 @@ document.addEventListener('click', (event) => {
       const wasDone = done(active);
       if (!toggleMark(id)) return;
       const isDone = done(active);
-      // Reopened steps may be absent from the plan. Only these completions change recovery branches.
-      refresh = wasDone !== isDone && (wasDone || ['D4', 'Q5', 'R12'].includes(active.id));
-      if (!refresh && isDone) toast(L('Saved · Undo ↶', '已保存 · 可撤销 ↶'));
+      // Partial item checks leave the set of pending steps unchanged.
+      refresh = wasDone !== isDone;
+      if (isDone) toast(L('Saved · Undo ↶', '已保存 · 可撤销 ↶'));
       break;
     }
     case 'catchup': {
@@ -276,7 +273,7 @@ document.addEventListener('click', (event) => {
   const mobileRoster = modal.open && ['toggle', 'selectAll'].includes(a);
   modal.close();
   save();
-  if (refresh) replan();
+  if (refresh) replan(a === 'mark');
   render();
   if (mobileRoster) dialog(L('Choose classes', '选择职业'), roster());
   if (top) $('#layout').scrollIntoView({ block: 'start' });
@@ -292,6 +289,7 @@ document.addEventListener('change', (e) => {
   else if (el.id === 'status') status = el.value;
   else if (el.id === 'start') {
     start = el.value;
+    save();
     replan();
   } else return;
   focus = '';
