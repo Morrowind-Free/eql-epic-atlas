@@ -167,12 +167,13 @@ document.addEventListener('click', (event) => {
       break;
     }
     case 'mark': {
-      const wasDone = done(byId[id.split('.')[0]]);
-      if (!toggleMark(id)) return;
       const active = byId[id.split('.')[0]];
-      refresh = (wasDone && !done(active)) || active.c === 'ROG';
-      if (entry && entry.dataset.id === 'R12') refresh = true;
-      if (!refresh && done(active)) toast(L('Saved · Undo ↶', '已保存 · 可撤销 ↶'));
+      const wasDone = done(active);
+      if (!toggleMark(id)) return;
+      const isDone = done(active);
+      // Reopened steps may be absent from the plan. Only these completions change recovery branches.
+      refresh = wasDone !== isDone && (wasDone || ['D4', 'Q5', 'R12'].includes(active.id));
+      if (!refresh && isDone) toast(L('Saved · Undo ↶', '已保存 · 可撤销 ↶'));
       break;
     }
     case 'catchup': {

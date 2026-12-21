@@ -130,4 +130,55 @@ assert.equal(aliases.stock.get('rebreather'), 2);
 assert(data.notes.has('book'));
 assert.equal([...data.achievements].join(), 'MAG');
 assert.throws(() => readBackup('{"format":"epic-atlas/1","selected":["MAG"],"marks":["BAD"]}'));
+
+// Exercise the actual click handler and Remaining list with a five-class East Freeport stop.
+const handlers = {};
+const element = { classList: { add() {} }, dataset: {} };
+Object.assign(context, {
+  navigator: { language: 'zh-CN' },
+  localStorage: {
+    getItem: () => JSON.stringify({
+      format: 'epic-atlas/1',
+      selected: ['CLR', 'ENC', 'MNK', 'ROG', 'WAR'],
+      marks: ['W2', 'E1.0'],
+    }),
+    setItem() {},
+  },
+  document: {
+    documentElement: element,
+    querySelector: () => element,
+    addEventListener: (type, fn) => (handlers[type] = fn),
+  },
+  modal: { close() {} },
+  panel() {},
+  setTimeout() {},
+  clearTimeout() {},
+});
+for (const file of ['app', 'events']) vm.runInContext(fs.readFileSync(file + '.js', 'utf8'), context);
+const remaining = () => Array.from(vm.runInContext('seen', context), (t) => t.id);
+function click(act) {
+  const target = { dataset: { act }, closest: (selector) => selector === '[data-act]' ? target : null };
+  handlers.click({ target });
+}
+const before = remaining();
+assert.deepEqual(before.slice(0, 2), ['E1', 'R2']);
+click('more');
+click('mark:R2.0');
+assert.deepEqual(remaining(), before);
+assert.equal(vm.runInContext('limit', context), 70);
+click('mark:R2.1');
+assert.deepEqual(remaining(), before.filter((id) => id !== 'R2'));
+assert.equal(vm.runInContext('limit', context), 70);
+click('undo');
+assert.deepEqual(remaining(), before);
+click('mark:R2');
+assert.deepEqual(remaining(), before.filter((id) => id !== 'R2'));
+click('mark:D4');
+assert(!remaining().includes('D1') && remaining().includes('Q1'));
+click('mark:Q5');
+assert(!remaining().includes('Q1'));
+click('mark:D4');
+assert(remaining().includes('D1'));
+click('mark:R12.0');
+assert(!remaining().includes('D1'));
 console.log('OK');
