@@ -53,6 +53,7 @@ document.addEventListener('click', (event) => {
   const [a, id] = btn.dataset.act.split(':'),
     t = byId[id];
   let top = false,
+    snapshot = null,
     refresh = true;
   switch (a) {
     case 'help':
@@ -81,8 +82,8 @@ document.addEventListener('click', (event) => {
         L('Route index', '联跑站点目录'),
         '<p>' +
           L(
-            'Stops follow the current filters. The route updates automatically as you complete steps.',
-            '目录与当前筛选一致。完成或取消完成步骤后，路线自动重排。',
+            'Stops follow the current filters. Finishing the first step keeps the remaining order. Replan to start a new route.',
+            '目录与当前筛选一致。按顺序完成首项会保留后续顺序。点“重排”可重新规划。',
           ) +
           '</p><div class="outline">' +
           rows.join('') +
@@ -160,7 +161,9 @@ document.addEventListener('click', (event) => {
       break;
     case 'undo': {
       if (!historyStack.length) return toast(L('Nothing to undo', '暂无可撤销操作'));
-      ({ selected, marks } = readBackup(JSON.stringify(historyStack.pop())));
+      const previous = historyStack.pop();
+      ({ selected, marks } = readBackup(JSON.stringify(previous)));
+      snapshot = previous.itinerary;
       break;
     }
     case 'mark': {
@@ -170,6 +173,11 @@ document.addEventListener('click', (event) => {
       const isDone = done(active);
       // Partial item checks leave the set of pending steps unchanged.
       refresh = wasDone !== isDone;
+      if (refresh && isDone && route[0]?.batch[0] === active) {
+        snapshot = itinerary();
+        snapshot.ids.shift();
+        if (active.p.length || anchor?.z !== active.z) snapshot.anchor = active.id;
+      }
       if (isDone) toast(L('Saved · Undo ↶', '已保存 · 可撤销 ↶'));
       break;
     }
@@ -222,10 +230,12 @@ document.addEventListener('click', (event) => {
     case 'mode':
       mode = id;
       resetView();
+      refresh = false;
       top = true;
       break;
     case 'clear':
       resetView();
+      refresh = false;
       status = 'all';
       break;
     case 'lang':
@@ -267,13 +277,15 @@ document.addEventListener('click', (event) => {
       return view?.point(byId[focus].p[Number(id)]);
     case 'exit':
       return view?.point(MAPS[byId[focus].z][0][Number(id)], true);
+    case 'port':
+      return view?.point(PORTS[Number(id)].point, true);
     default:
       return;
   }
   const mobileRoster = modal.open && ['toggle', 'selectAll'].includes(a);
   modal.close();
+  if (refresh) replan(a === 'mark', snapshot);
   save();
-  if (refresh) replan(a === 'mark');
   render();
   if (mobileRoster) dialog(L('Choose classes', '选择职业'), roster());
   if (top) $('#layout').scrollIntoView({ block: 'start' });
@@ -289,8 +301,8 @@ document.addEventListener('change', (e) => {
   else if (el.id === 'status') status = el.value;
   else if (el.id === 'start') {
     start = el.value;
-    save();
     replan();
+    save();
   } else return;
   focus = '';
   limit = 30;
@@ -311,5 +323,6 @@ document.addEventListener('keydown', (e) => {
     $('#search').focus();
   }
 });
-replan();
+replan(false, savedRoute);
+savedRoute = null;
 render();

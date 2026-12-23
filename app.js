@@ -19,6 +19,9 @@ let mode = 'route',
   start = '',
   status = 'open',
   route = [],
+  anchor = null,
+  trips = new Map(),
+  savedRoute = null,
   visibleStops = [],
   seen = [],
   limit = 30,
@@ -171,7 +174,10 @@ function rich(s) {
     )
     .join('');
 }
-const backup = () => ({ format: 'epic-atlas/1', selected, marks: [...marks] });
+const backup = () => ({ format: 'epic-atlas/1', selected: [...selected], marks: [...marks] });
+const itinerary = () => ({
+  start, anchor: anchor?.id, ids: route.flatMap((g) => g.batch.map((t) => t.id)),
+});
 let storageError = false;
 try {
   const raw = localStorage.getItem(key);
@@ -179,6 +185,7 @@ try {
     const o = JSON.parse(raw);
     ({ selected, marks } = readBackup(raw));
     if (typeof o.start === 'string' && Object.hasOwn(ZONES, o.start)) start = o.start;
+    savedRoute = o.itinerary;
     zh = o.zh;
     light = o.light;
   }
@@ -187,7 +194,7 @@ try {
 }
 function save() {
   try {
-    localStorage.setItem(key, JSON.stringify({ ...backup(), zh, light, start }));
+    localStorage.setItem(key, JSON.stringify({ ...backup(), zh, light, start, itinerary: itinerary() }));
   } catch {
     storageError = true;
   }
@@ -199,11 +206,15 @@ function toast(s) {
   toast.timer = setTimeout(() => $('#toast').classList.remove('show'), 3300);
 }
 function checkpoint() {
-  historyStack.push(backup());
+  historyStack.push({ ...backup(), itinerary: itinerary() });
   if (historyStack.length > 50) historyStack.shift();
 }
-function replan(keepLimit = false) {
-  route = plan(selected, marks, start);
+function replan(keepLimit = false, snapshot = null) {
+  const resumed = snapshot?.start === start && remainingRoute(snapshot.ids, selected, marks);
+  route = resumed || plan(selected, marks, start);
+  const last = resumed && typeof snapshot.anchor === 'string' && byId[snapshot.anchor];
+  anchor = last && selected.includes(last.c) && done(last) ? last : null;
+  trips = routeTrips(route, anchor || startAt(start));
   if (!keepLimit) limit = 30;
 }
 const option = (k, v, b) =>
@@ -416,6 +427,30 @@ function items(t) {
     '</div>'
   );
 }
+function travelHint(t) {
+  const trip = trips.get(t);
+  if (!trip || mode !== 'route') return '';
+  const { port, from, gates, run, partial, target } = trip;
+  if (!port && !gates.length && !run) return '';
+  const source = port
+    ? port.kind + L(' port · ', ' 传送 · ') + E(port.zone)
+    : L('From ', '从 ') + E(from.id || ZONES[from.z]);
+  const chain = gates.map((g) => ' → ' + E(g.to)).join('');
+  const distance = (partial ? L('Known legs', '已知路段') : L('Run', '跑距')) + ' ≈ ' + run;
+  const loc = (p) => ' <span class="loc">' + p.join(', ') + '</span>';
+  return (
+    '<details class="trip"><summary>' + source + chain +
+    (target !== t ? ' → ' + target.id : '') + ' · ' + distance + '</summary>' +
+    (port ? '<p>' + L('Land in ', '落点 ') + E(port.zone) + loc(port.point) + '</p>' : '') +
+    gates.map((g) => '<p>' + E(g.from) + loc(g.exit) + ' → ' + E(g.to) +
+      (g.entry ? ' ≈' + loc(g.entry) : L(' (arrival unknown)', '（落点未知）')) + '</p>').join('') +
+    (target.p.length ? '<p>→ ' + target.id + loc(target.p[0]) + '</p>' : '') +
+    '<small>' + L(
+      'Straight-line estimates to the first pin. Zone entries use the return exit where available. Check keys and boat routes.',
+      '按平面直线估算到首个图钉的跑距，入区位置通常取反向出口。请核对钥匙和船运条件。',
+    ) + '</small></details>'
+  );
+}
 function card(t) {
   const deps = need(t),
     ok = done(t);
@@ -457,6 +492,7 @@ function card(t) {
         (t.id === 'S21' ? L('Check ally first', '先确认 ally') : L('Ready', '可做')) +
         '</span>') +
     '</div>' +
+    travelHint(t) +
     (mode === 'items'
       ? act('jump:' + t.id, L('Step details', '查看步骤'), 'text')
       : '<p>' + rich(text) + '</p>') +

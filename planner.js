@@ -75,28 +75,57 @@ function relevant(t, marks) {
     (!complete(byId.R12, marks) && (!marks.has(t.id[0] === 'D' ? 'D4' : 'Q5') || marks.has(t.id)))
   );
 }
-const regions = [
-  'butcher gfaydark lfaydark kaladimb steamfont akanon mistmoore felwithea felwitheb cauldron unrest kedge',
-  'freportn freporte freportw ecommons commons nektulos neriakc lavastorm soldunga soldungb soltemple najena kithicor highpass highkeep misty oasis sro',
-  'qcat qeynos2 qey2hh1 qrg permafrost everfrost halas eastkarana northkarana southkarana paw',
-  'lakerathe rathemtn feerrott oggok innothule guktop gukbottom fearplane',
-  'erudsxing erudnext erudnint tox hole paineel stonebrunt kerraridge',
-  'firiona dreadlands karnor lakeofillomen frontiermtns nurga cabeast fieldofbone kaesora swampofnohope trakanon sebilis emeraldjungle citymist',
-  'skyfire burningwood chardok overthere dalnir warslikswood',
-].map((s) => s.split(' '));
-const region = (z) => regions.findIndex((r) => r.includes(z));
+const startAt = (z) => z ? { z, p: [] } : null;
+const firstPin = (g) => g.batch.find((t) => t.p.length) || g.batch[0];
+const lastPin = (g) => g.batch.findLast((t) => t.p.length) || g.batch.at(-1);
+const costTo = (a, b) => b ? journey(a, b).cost : 0;
+function pendingTasks(selected, marks) {
+  return new Set(
+    QUESTS.filter((t) => selected.includes(t.c) && !complete(t, marks) && relevant(t, marks)),
+  );
+}
+
+// Accept a saved order only if it is still an exact, legal permutation of
+// the remaining work. Replay dynamic faction, Lore and recovery rules too.
+function remainingRoute(ids, selected, marks) {
+  if (!Array.isArray(ids)) return null;
+  const pending = pendingTasks(selected, marks);
+  if (ids.length !== pending.size) return null;
+  const stops = [], seen = new Set(marks);
+  for (const id of ids) {
+    if (typeof id !== 'string') return null;
+    const t = byId[id];
+    if (!pending.delete(t) || required(t, selected, seen).length) return null;
+    seen.add(t.id);
+    if (stops.at(-1)?.z !== t.z) stops.push({ z: t.z, batch: [] });
+    stops.at(-1).batch.push(t);
+  }
+  return stops;
+}
+
+// A zone-wide objective can be done along the way. Don't reset the player's
+// position to an unknown point between two measured legs.
+function routeTrips(stops, from) {
+  const trips = new Map();
+  for (const g of stops) {
+    const first = firstPin(g);
+    for (const t of g.batch) {
+      if (!t.p.length && t !== first) continue;
+      const trip = journey(from, t);
+      trips.set(t === first ? g.batch[0] : t, { ...trip, from, target: t });
+      from = t;
+    }
+  }
+  return trips;
+}
+
 // Groups are topologically ordered. A stop can unlock more work without leaving.
 // Reserve a second visit when an outside requirement cannot yet be met.
 function plan(selected, marks, start = '') {
-  const pending = new Set(
-    QUESTS.filter((t) => selected.includes(t.c) && !complete(t, marks) && relevant(t, marks)),
-  );
+  const pending = pendingTasks(selected, marks);
   const route = [],
     met = new Set(marks);
-  let last = start;
-  const priority = new Set(
-    'M2 S1 W2 E1 R1 MAG10 BRD1 BRD6 BST1 BER1 DRU1 RNG1 WIZ1 NEC1 S11 E14 W13 C1'.split(' '),
-  );
+  let last = startAt(start);
   while (pending.size) {
     const possible = new Map();
     for (const t of pending) {
@@ -105,13 +134,17 @@ function plan(selected, marks, start = '') {
       possible.get(t.z).push(t);
     }
     if (!possible.size) throw Error('Dependency cycle: ' + [...pending].map((t) => t.id));
-    const score = ([z, list]) =>
-      (z === last ? 1000 : 0) +
-      (last && region(last) >= 0 && region(z) === region(last) ? 4 : 0) +
-      list.reduce((sum, t) => sum + (priority.has(t.id) ? 7 : 1) + (t.dep.length ? 1 : 0), 0);
-    // Bring the Charred Scale on the first Sky trip when Monk is selected.
-    if (possible.has('airplane') && last !== 'airplane' && pending.has(byId.M2)) possible.delete('airplane');
-    const [z] = [...possible].sort((a, b) => score(b) - score(a))[0];
+    // Seed with nearby ready work, favouring stops that unlock several tasks.
+    if (possible.has('airplane') && last?.z !== 'airplane' && pending.has(byId.M2))
+      possible.delete('airplane');
+    let z, best = Infinity;
+    for (const [zone, batch] of possible) {
+      const value = zone === last?.z ? -1 : costTo(last, firstPin({ batch })) / Math.sqrt(batch.length);
+      if (value < best) {
+        z = zone;
+        best = value;
+      }
+    }
     const batch = [];
     let changed;
     do {
@@ -125,13 +158,13 @@ function plan(selected, marks, start = '') {
       }
     } while (changed);
     route.push({ z, batch });
-    last = z;
+    last = lastPin(route.at(-1));
   }
   return consolidate(route, selected, marks, start);
 }
 
 // Merge two stops only if no outside stop lies on a dependency path
-// between them. Keep an explicit starting visit and within-stop order.
+// between them. Keep an explicit starting visit.
 function consolidate(stops, selected, marks, start) {
   const owner = new Map(),
     deps = new Map();
@@ -182,19 +215,14 @@ function consolidate(stops, selected, marks, start) {
     }
   }
   const result = [];
-  let last = start;
+  let last = startAt(start);
   while (edges.size) {
-    let best,
-      score = -1;
+    let best, score = Infinity;
     for (const [g, req] of edges) {
       if (req.size) continue;
-      const value =
-        (!result.length && g.z === 'freporte' ? 40 : 0) +
-        (g === fixed ? 1e4 : 0) +
-        (last === g.z ? 500 : 0) +
-        (region(last) >= 0 && region(last) === region(g.z) ? 16 : 0) +
-        g.batch.length;
-      if (value > score) {
+      const value = g === fixed ? -2 :
+        last?.z === g.z ? -1 : costTo(last, firstPin(g)) / Math.sqrt(g.batch.length);
+      if (value < score) {
         best = g;
         score = value;
       }
@@ -202,9 +230,9 @@ function consolidate(stops, selected, marks, start) {
     if (!best) throw Error('Invalid stop order');
     edges.delete(best);
     for (const req of edges.values()) req.delete(best);
-    if (best.z === last && result.length) result.at(-1).batch.push(...best.batch);
+    if (best.z === last?.z && result.length) result.at(-1).batch.push(...best.batch);
     else result.push(best);
-    last = best.z;
+    last = lastPin(best);
   }
   // Order independent Sky objectives by island. Keep the turn-ins after their drops.
   const islands = [
@@ -229,75 +257,117 @@ function consolidate(stops, selected, marks, start) {
     if (g.z === 'airplane') {
       g.batch.sort((a, b) => islands.indexOf(a.id) - islands.indexOf(b.id));
     }
-  return shortenRoute(result, owner, deps, start);
+  // Alternate whole-visit moves with ordering the pins within each visit.
+  // The latter can change which exit is closest for the following visit.
+  for (let pass = 0; pass < 2; pass++) {
+    shortenRoute(result, owner, deps, start);
+    for (let i = 0; i < result.length; i++) {
+      const g = result[i];
+      if (g.z === 'airplane' || g.batch.length < 2) continue;
+      const prev = i ? lastPin(result[i - 1]) : startAt(start);
+      const next = result[i + 1] && firstPin(result[i + 1]);
+      g.batch = orderPins(g.batch, deps, prev, next);
+    }
+  }
+  return result;
 }
 
-// GATES lists entrances by destination. A reverse breadth-first search gives
-// the fewest zone crossings to each destination, including transit zones.
-const distances = Object.create(null);
-function crossings(from, to) {
-  if (!from || !to || from === to) return 0;
-  if (!distances[to]) {
-    const queue = [ZONES[to]];
-    const hops = new Map([[queue[0], 0]]);
-    for (const zone of queue) {
-      for (const [source] of GATES[zone] || []) {
-        if (hops.has(source)) continue;
-        hops.set(source, hops.get(zone) + 1);
-        queue.push(source);
+// Small visits admit an exact path through the ready pins. Only compare
+// legal orders, and keep timed follow-ups with their triggers.
+const immediate = { C2: 'C1', C15: 'C14', M14: 'M13', S6: 'S5', R9: 'R8' };
+function orderPins(batch, deps, prev, next) {
+  if (batch.length > 10) return batch;
+  const hasPins = batch.some((t) => t.p.length);
+  const needs = batch.map((t) => batch.reduce((mask, u, i) =>
+    deps.get(t.id).includes(u.id) ? mask | (1 << i) : mask, 0));
+  const memo = new Map(), full = (1 << batch.length) - 1;
+  function visit(mask, last) {
+    const from = batch[last] || prev;
+    if (mask === full) return { cost: costTo(from, next) };
+    const key = mask * (batch.length + 1) + last;
+    if (memo.has(key)) return memo.get(key);
+    let best;
+    for (let i = 0; i < batch.length; i++) {
+      if ((mask & (1 << i)) || (needs[i] & ~mask)) continue;
+      const t = batch[i];
+      const pinned = t.p.length || (!mask && !hasPins);
+      const tail = visit(mask | (1 << i), pinned ? i : last);
+      const cost = tail.cost + (pinned ? costTo(from, t) : 0);
+      if (!best || cost < best.cost) best = { cost, task: t, tail };
+      if (last >= 0 && immediate[t.id] === from.id) {
+        best = { cost, task: t, tail };
+        break;
       }
     }
-    // A one-way exit needs unmodelled transport. Prefer any mapped path.
-    const penalty = Object.keys(GATES).length;
-    distances[to] = Object.fromEntries(
-      Object.entries(ZONES).map(([id, name]) => [id, hops.get(name) ?? penalty]),
-    );
+    memo.set(key, best);
+    return best;
   }
-  return distances[to][from];
+  const ordered = [];
+  for (let item = visit(0, -1); item.task; item = item.tail) ordered.push(item.task);
+  return ordered;
 }
 
-// Move whole visits so within-zone ordering and shared hand-ins stay intact.
-// Each move strictly lowers the cost and stays between all prerequisites
-// and dependants. Keep the requested first visit when it was feasible.
+// Relocate up to three consecutive visits together. Single moves alone
+// cannot improve two cheap runs separated from a third by a free port.
+// A block stays between all its outside prerequisites and dependants.
 function shortenRoute(stops, owner, deps, start) {
-  if (stops.length < 2) return stops;
+  const n = stops.length;
+  if (n < 2) return;
   const first = stops[0].z === start ? 1 : 0;
-  const edges = [];
-  for (const g of stops) for (const t of g.batch) owner.set(t.id, g);
+  const parents = new Map(), children = new Map();
+  for (const g of stops) {
+    parents.set(g, new Set());
+    children.set(g, new Set());
+    for (const t of g.batch) owner.set(t.id, g);
+  }
   for (const [id, needs] of deps) {
     for (const need of needs) {
       const a = owner.get(need), b = owner.get(id);
-      if (a !== b) edges.push([a, b]);
+      if (a === b) continue;
+      parents.get(b).add(a);
+      children.get(a).add(b);
     }
   }
-  const distance = crossings;
-  const extra = (a, z, b) => distance(a, z) + distance(z, b) - distance(a, b);
+  // Visit identities stay fixed as the order changes. Index n represents
+  // the starting location on departure and the free end on arrival.
+  const entries = stops.map(firstPin);
+  const costs = [...stops.map(lastPin), startAt(start)].map((a) =>
+    [...entries.map((b) => costTo(a, b)), 0]);
+  const ids = new Map(stops.map((g, i) => [g, i]));
   while (true) {
     const index = new Map(stops.map((g, i) => [g, i]));
-    const lower = Array(stops.length).fill(first);
-    const upper = Array(stops.length).fill(stops.length);
-    for (const [a, b] of edges) {
-      const i = index.get(a), j = index.get(b);
-      lower[j] = Math.max(lower[j], i + 1);
-      upper[i] = Math.min(upper[i], j);
-    }
-    let best = 0, from, to;
-    for (let i = first; i < stops.length; i++) {
-      const z = stops[i].z;
-      const saved = extra(stops[i - 1]?.z ?? start, z, stops[i + 1]?.z);
-      for (let j = lower[i]; j <= upper[i]; j++) {
-        if (j === i || j === i + 1) continue;
-        const gain = saved - extra(stops[j - 1]?.z ?? start, z, stops[j]?.z);
-        if (gain > best) {
-          best = gain;
-          from = i;
-          to = j;
+    const order = [n, ...stops.map((g) => ids.get(g)), n];
+    let best = 0, from, to, count;
+    for (let i = first; i < n; i++) {
+      let lower = first;
+      for (let end = i + 1; end <= Math.min(n, i + 3); end++) {
+        for (const p of parents.get(stops[end - 1])) {
+          if (index.get(p) < i) lower = Math.max(lower, index.get(p) + 1);
+        }
+        let upper = n;
+        for (let k = i; k < end; k++)
+          for (const c of children.get(stops[k])) {
+            if (index.get(c) >= end) upper = Math.min(upper, index.get(c));
+          }
+        const head = order[i + 1], tail = order[end];
+        const before = order[i], after = order[end + 1];
+        const saved = costs[before][head] + costs[tail][after] - costs[before][after];
+        for (let j = lower; j <= upper; j++) {
+          if (j >= i && j <= end) continue;
+          const a = order[j], b = order[j + 1];
+          const gain = saved - costs[a][head] - costs[tail][b] + costs[a][b];
+          if (gain > best) {
+            best = gain;
+            from = i;
+            to = j;
+            count = end - i;
+          }
         }
       }
     }
-    if (!best) return stops;
-    const [visit] = stops.splice(from, 1);
-    stops.splice(to > from ? to - 1 : to, 0, visit);
+    if (!best) return;
+    const block = stops.splice(from, count);
+    stops.splice(to > from ? to - count : to, 0, ...block);
   }
 }
 function ancestors(t) {

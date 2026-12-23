@@ -17,8 +17,14 @@ A bilingual field guide and route planner for all 16 EverQuest Legends epic ques
 1. Tick classes for a combined route. Select a class name to focus it. Open **Completed epics** to mark entire quests. Class counts open step indexes.
 2. Choose an optional starting zone. Use **Stops** to jump ahead. **Ready now** checks recorded prerequisites. It cannot see faction, spawn timers, access keys or raid lockouts.
 3. Tick a step or mark individual items. Marking all outputs completes that step. Supplies marked **Bring** are a packing list. Use **Already here?** to confirm earlier steps. A pickup alone never fills the entire prerequisite tree.
-4. Completing or reopening a step automatically updates the route. The browser remembers your chosen start. The planner groups compatible objectives, keeps required revisits in order and uses directed map connections to reduce zone crossings. The result is a heuristic. Adjust for your ports, group, keys and timers.
-5. Choose a step for its map. Drag or zoom, click a coordinate to emphasize nearby heights. Gold numbers follow the listed coordinates. Teal dots indicate other objectives. **How to get here** lists neighboring entrances or a path from a chosen zone using mapped connections.
+4. Finish the first route step or tick its final output to advance without reordering. The browser remembers your remaining route and last stop across reloads. Undo restores the previous plan. Skipping ahead, reopening a step, changing classes or start, importing progress or choosing **Replan** recalculates the route. Filters only affect what you see.
+5. Expand the travel line for the recommended port, zone lines and estimated run. Choose a step for its map. Click a DRU or WIZ landing to zoom in. Gold numbers follow the listed coordinates. Teal dots indicate other objectives. **Zone connections without ports** lists neighboring entrances or a path from a chosen zone.
+
+### Travel estimates
+
+The planner assumes free access to the 14 DRU and 12 WIZ standard ports listed by [EQ Legends Tools](https://eqlegendstools.com/epic-quests/). Landing coordinates come from the game's `spells_us.txt`. Each leg compares continuing from the previous objective with porting again, including to a neighboring zone. Sky and Hate retain their quest instance entrances. See the [EQL Travel Guide](https://eqlwiki.com/Travel_Guide).
+
+The shortest path search uses directed zone lines, usually estimating arrivals from the return exit. Both Ocean of Tears routes use the Portal to Ocean landing as an estimate. Each ordinary crossing adds 150 units of loading overhead for ranking only. The displayed run sums straight lines in Y and X to the first pin. Selected sequences end at the last pin, while patrols or alternative camps use the first pin as a proxy. Known legs exclude missing coordinates. Map contours do not identify walkable ground, walls or floor connections. Overall ordering is heuristic and respects prerequisites, required revisits and special hand-ins.
 
 ## Imports & privacy
 
@@ -45,7 +51,7 @@ December 2026 Kunark snapshot. Cross-checks use the [official epic overview](htt
 ## Development
 
 - `quests.js` contains stable IDs, class codes, ordered Y/X/Z pins, dependencies, outputs, extra supplies and both languages. Braces delimit copyable commands. Keep IDs stable for saved progress.
-- `planner.js` orders visits and parses exports. `travel.js` holds directed zone connections. `maps.js` contains generalized contours and exits. Rebuild using `python tools/maps.py <maps-directory>` with Python 3.10+. Use the default map directory and review the generated exits.
+- `planner.js` orders visits, validates saved routes and parses exports. `travel.js` calculates paths using directed zone connections and port coordinates. `maps.js` contains generalized contours and exits. Rebuild using `python tools/maps.py <maps-directory>` with Python 3.10+. Use the default map directory and review the generated exits.
 - Run `node tests/check.cjs` with Node 20+. To publish a fork, enable GitHub Pages from the root of the main branch.
 
 Corrections are welcome. Include a step ID, build date, zone, instance type, coordinates and reproducible conditions. Omit names, chat and raw exports.

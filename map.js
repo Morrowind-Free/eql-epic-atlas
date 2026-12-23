@@ -88,7 +88,7 @@ function access(z) {
   const to = ZONES[z];
   return (
     '<details><summary>' +
-    L('How to get here', '如何到达') +
+    L('Zone connections without ports', '不传送时的区线') +
     '</summary><select id="from" style="max-width:100%;margin-top:8px">' +
     option('', L('All nearby entrances', '所有相邻入口'), !origin) +
     Object.keys(GATES)
@@ -118,6 +118,7 @@ function panel() {
     );
   const loaded = typeof MAPS !== 'undefined';
   const exits = loaded ? MAPS[z][0] : [];
+  const ports = PORTS.filter((p) => p.zone === ZONES[z]);
   $('#atlas').innerHTML =
     '<div class="row"><div><div class="over">' +
     L('Zone atlas', '区域地图') +
@@ -153,6 +154,11 @@ function panel() {
         ? L('Dashed rings mark search areas, not spawn guarantees.', '虚圈为搜索范围，刷新位置可能变化。')
         : L('Select a coordinate to zoom. North and west are positive.', '点击坐标放大。北、西为正。')) +
     '</small></div>' +
+    (ports.length
+      ? '<div class="points">' + ports.map((port) =>
+          act('port:' + PORTS.indexOf(port), port.kind + L(' port ', ' 落点 ') + port.point.join(', '), 'loc'),
+        ).join('') + '</div>'
+      : '') +
     access(z) +
     (travel[z]
       ? '<details><summary>' +

@@ -796,6 +796,20 @@ summary,
   font-size: 14px;
   color: var(--body);
 }
+.trip {
+  margin: 6px 0;
+  padding: 0;
+  border: none;
+}
+.trip summary {
+  color: var(--teal);
+  font-size: 13px;
+  cursor: pointer;
+}
+.trip p {
+  margin: 4px 0;
+  font-size: 13px;
+}
 .peer {
   width: 100%;
   justify-content: flex-start;

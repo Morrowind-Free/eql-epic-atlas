@@ -82,8 +82,13 @@ function guide() {
       ) +
       '</p><p>' +
       L(
-        'Select classes with checkboxes, or click a name to focus it. The count opens a class outline. Completing or reopening a step automatically updates the route to reduce zone crossings. Your chosen start is saved and takes priority when available. Only Ready steps can be done immediately. Allow for ports, keys, raid access, patrols and lockouts.',
-        '勾选职业联跑，点名称单看，点进度数字看目录。完成或取消完成步骤后，路线会自动重排，尽量减少跨区次数。指定的起点会保存，有可做任务时优先安排。只有“可做”代表前置已齐。路线不估算传送、钥匙、巡逻和团本锁定时间。',
+        'Select classes with checkboxes, or click a name to focus it. The count opens a class outline. Finishing the first step keeps the remaining order, even after reload. Skipping ahead, reopening a step, changing classes or start, or choosing Replan builds a new route. Ready checks recorded prerequisites only.',
+        '勾选职业联跑，点名称单看，点进度数字看目录。按联跑顺序完成首项，剩余顺序会保留，刷新后可接着跑。跳步完成、取消完成、改职业或起点、点“重排”会重新规划。“可做”只检查已记录的前置。',
+      ) +
+      '</p><p>' +
+      L(
+        'Expand a travel line to see the landing, exits and estimated run to the first pin. Both WIZ and DRU ports are free in the planner. Distances use straight lines within zones. Known legs omit missing coordinates. Check keys, boats, raid access and lockouts in game.',
+        '展开步骤里的路线提示，可查看传送落点、途经区线和到首个图钉的估算跑距。WIZ 和 DRU 常规传送均按免费计算，区内取平面直线。“已知路段”不含缺坐标的部分。钥匙、船运、团本入口与锁定请在游戏内确认。',
       ) +
       '</p><p>' +
       L(

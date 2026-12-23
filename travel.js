@@ -1,4 +1,5 @@
 const GATES = {
+ "Temple of Cazic-Thule": [["The Feerrott", -1451, -108, 47]],
  "Plane of Sky": [
   [
    "East Freeport",
@@ -245,6 +246,7 @@ const GATES = {
   ]
  ],
  "The Feerrott": [
+  ["Temple of Cazic-Thule", 27, -66, 0],
   [
    "Oggok",
    -380,
@@ -1506,3 +1508,140 @@ const GATES = {
   ]
  ]
 };
+
+// Standard Kunark ports from the EQL Epic Quest Tracker, with /loc Y,X,Z
+// from spells_us.txt (550–558, 561–568, 1516–17, 1736–39, 2020, 3792–93).
+// Keep the instance entrances for Sky/Hate. A port to the public plane
+// cannot replace the quest's raid or private-instance trigger.
+const PORTS = [
+  ['DRU', 'North Karana', -2706, -1494, -4],
+  ['DRU', 'West Commonlands', 478, 1427, -48],
+  ['DRU', 'Toxxulia Forest', 1099, -357, -53],
+  ['DRU', 'Butcherblock Mountains', -2135, 1984, 3],
+  ['DRU', 'Lavastorm Mountains', 1014, 1389, 131],
+  ['DRU', 'Southern Desert of Ro', -2034, 317, -19],
+  ['DRU', 'The Feerrott', 367, -1885, 16],
+  ['DRU', 'Steamfont Mountains', -1779, 1668, -104],
+  ['DRU', 'Misty Thicket', -490, -1896, 120],
+  ['DRU', 'Dreadlands', 2484, 7717, 1051],
+  ['DRU', 'Skyfire Mountains', -3186, 2732, -161],
+  ['DRU', 'Emerald Jungle', -3100, 3500, -340],
+  ['DRU', 'Surefall Glade', -209, -391, 9],
+  ['DRU', 'Stonebrunt Mountains', -4531, 673, 0],
+  ['WIZ', 'Toxxulia Forest', -1510, -916, -33],
+  ['WIZ', 'North Karana', -3685, 1209, -5],
+  ['WIZ', 'Greater Faydark', -2023, -441, 4],
+  ['WIZ', 'Nektulos Forest', 432, -772, 35],
+  ['WIZ', 'Temple of Cazic-Thule', 253, -466, 23],
+  ['WIZ', 'West Commonlands', 1, 1841, -14],
+  ['WIZ', 'North Ro', 1377, 823, 14],
+  ['WIZ', 'Western Karana', -3569, -14815, 36],
+  ['WIZ', 'Dreadlands', 3047, 9658, 1052],
+  ['WIZ', 'Skyfire Mountains', -3097, 787, -158],
+  ['WIZ', 'Emerald Jungle', -1259, 3504, -341],
+  ['WIZ', 'Stonebrunt Mountains', -4531, 673, 0],
+].map(([kind, zone, ...point]) => ({ kind, zone, point }));
+
+// The opposite zone line approximates where a crossing leaves the player.
+// The planes have no return line (EQL Wiki Travel Guide). Estimate both
+// Ocean of Tears arrivals using Portal to Ocean (spell 2279), not a ship's
+// intermediate stops. The two Timorous landings use spells 2291 and 2292.
+const arrivalsWithoutExit = {
+  'Plane of Fear': [-1139, 1282],
+  'Plane of Hate': [-375, -354],
+  'Plane of Sky': [1415, 614],
+  'Ocean of Tears': [459, -9000, 14],
+};
+const dockEntries = {
+  'Butcherblock Mountains': { 'East Freeport': [856, 3112, 11] },
+  'Timorous Deep': {
+    'Oasis of Marr': [6015, 3483, 1],
+    'Butcherblock Mountains': [-4613, -3282, 19],
+  },
+};
+const exitsByZone = new Map(Object.keys(GATES).map((name) => [name, []]));
+for (const [to, gates] of Object.entries(GATES)) {
+  for (const [from, ...exit] of gates) {
+    const reverse = GATES[from].find(([name]) => name === to);
+    const entry = dockEntries[to]?.[from] ?? reverse?.slice(1) ?? arrivalsWithoutExit[to];
+    exitsByZone.get(from).push({ from, exit, to, entry });
+  }
+}
+const walking = (a, b) => Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]));
+// Use one state per arrival gate, not one per zone. A more distant entrance
+// can be much closer to the onward exit or the actual quest pin. Allow a
+// small loading cost per crossing so a string of boats doesn't win for a
+// tiny saving. Ports themselves are free. Display only the measured run.
+const crossingCost = 150;
+function arrivals(sources, baseline = new Map()) {
+  const best = new Map(), byZone = new Map(), queue = [...sources];
+  while (queue.length) {
+    queue.sort((a, b) => b.cost - a.cost);
+    const here = queue.pop();
+    if (here.gate && best.get(here.gate) !== here) continue;
+    if (!byZone.has(here.zone)) byZone.set(here.zone, []);
+    byZone.get(here.zone).push(here);
+    // Don't use an unknown landing as a free shortcut through a zone.
+    if (!here.point && here.gate) continue;
+    for (const gate of exitsByZone.get(here.zone)) {
+      const run = here.point ? walking(here.point, gate.exit) : 0;
+      const cost = here.cost + run + crossingCost;
+      if (cost >= best.get(gate)?.cost || cost >= baseline.get(gate)?.cost) continue;
+      const next = {
+        zone: gate.to, point: gate.entry, gate, cost, previous: here,
+        port: here.port, partial: here.partial || !here.point,
+      };
+      best.set(gate, next);
+      queue.push(next);
+    }
+  }
+  return { best, byZone };
+}
+// A free port discards all previous travel, so compute that alternative
+// just once. A walk from the last objective need only beat these labels.
+const byPort = arrivals(PORTS.map((port) => ({ ...port, port, cost: 0 })));
+const walks = new Map(), journeys = new Map();
+// Explicit sequences end at the last pin. Roaming mobs, alternative camps
+// and round trips use the first pin as a representative position.
+const endAtLast = new Set('S2 S5 S8 E6 C3 D1 E15 C8 C14 S12 E27 S17 PAL23'.split(' '));
+function journey(from, to) {
+  const origin = from?.id || from?.z || '';
+  if (!journeys.has(origin)) journeys.set(origin, new Map());
+  const row = journeys.get(origin);
+  if (row.has(to)) return row.get(to);
+  const zone = ZONES[to.z], target = to.p[0];
+  let best;
+  function consider(paths) {
+    for (const path of paths.byZone.get(zone) || []) {
+      const run = path.point && target ? walking(path.point, target) : 0;
+      const cost = path.cost + run;
+      // A one-way exit with no known landing must not outrank a measured path.
+      const unknown = !!path.gate && !path.point;
+      if (!best || (best.unknown && !unknown) || (unknown === best.unknown && cost < best.cost)) {
+        best = { path, cost, unknown, partial: path.partial || !path.point || !target };
+      }
+    }
+  }
+  if (from) {
+    if (!walks.has(origin)) {
+      const point = endAtLast.has(from.id) ? from.p.at(-1) : from.p[0];
+      const source = { zone: ZONES[from.z], point, cost: 0 };
+      // An unpinned task is not a known exit. An explicit zone-only start
+      // can use any of its exits, with that first leg marked as unmeasured.
+      walks.set(origin, from.id && !point
+        ? { byZone: new Map([[source.zone, [source]]]) }
+        : arrivals([source], byPort.best));
+    }
+    consider(walks.get(origin));
+  }
+  consider(byPort);
+  if (!best) throw Error('No access to ' + zone);
+  const gates = [];
+  for (let p = best.path; p.gate; p = p.previous) gates.unshift(p.gate);
+  const trip = {
+    port: best.path.port, gates, cost: best.cost,
+    run: best.cost - gates.length * crossingCost, partial: !!best.partial,
+  };
+  row.set(to, trip);
+  return trip;
+}

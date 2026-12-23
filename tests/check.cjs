@@ -275,16 +275,50 @@ assert(required(byId.W19, five, new Set(['W9', 'W14'])).includes('W7'));
 const route = vm.runInContext('route', context);
 assert.equal(route.length, 48);
 assert(route.some((g) => g.batch.includes(byId.W7) && g.batch.includes(byId.E8)));
-const hops = vm.runInContext('crossings', context);
-assert.equal(hops('everfrost', 'permafrost'), 1);
-assert.equal(hops('feerrott', 'fearplane'), 1);
-assert(hops('fearplane', 'feerrott') > 1);
-// The region-only order for this fixture used 230 mapped crossings and
-// two unmapped exits. Check both so a missing exit can't look like a shortcut.
-const legs = route.slice(1).map((g, i) => hops(route[i].z, g.z));
-const penalty = vm.runInContext('Object.keys(GATES).length', context);
-assert(legs.filter((n) => n === penalty).length <= 2);
-assert(legs.reduce((sum, n) => sum + n, 0) < 230 + 2 * penalty);
+const { journey, routeTrips, remainingRoute, PORTS, GATES } = vm.runInContext(
+  '({journey,routeTrips,remainingRoute,PORTS,GATES})', context,
+);
+assert.equal(PORTS.filter((p) => p.kind === 'DRU').length, 14);
+assert.equal(PORTS.filter((p) => p.kind === 'WIZ').length, 12);
+for (const p of PORTS) {
+  assert(GATES[p.zone] && p.point.length === 3 && p.point.every(Number.isFinite));
+}
+for (const t of QUESTS) {
+  const trip = journey(null, t);
+  assert(trip.port && Number.isFinite(trip.run) && trip.run >= 0, t.id);
+  assert.equal(trip.gates.at(-1)?.to ?? trip.port.zone, ZONES[t.z]);
+}
+// No inter-zone penalty for porting, even out of one-way planes.
+// Two pins on the same map can be closer to different rings.
+const sky = journey(byId.W7, byId.C11);
+assert.equal(sky.port.kind, 'WIZ');
+assert.equal(sky.gates.length, 0);
+assert.equal(sky.cost, 130);
+assert.equal(sky.run, 130);
+assert.equal(journey(null, byId.W15).port.kind, 'DRU');
+assert.equal(journey(byId.W15, byId.C11).port.kind, 'WIZ');
+assert.equal(journey(byId.W15, byId.PAL13).port, undefined);
+assert.equal(journey(byId.W15, byId.PAL13).run, 0);
+assert.equal(journey(byId.S5, byId.S6).run, 0);
+// Emerald Jungle WIZ -> gate -> City of Mist entrance -> Neh'Ashiir.
+const mist = journey(null, byId.S19);
+assert.equal(mist.port.kind, 'WIZ');
+assert.equal(mist.gates.length, 1);
+assert.deepEqual([...mist.gates[0].entry], [0, -852, -1]);
+assert.equal(mist.run, Math.round(Math.hypot(1560, 5417)) + Math.round(Math.hypot(144, 1049)));
+const fear = journey(null, byId.W7);
+assert.equal(fear.port.zone, 'Temple of Cazic-Thule');
+assert.deepEqual(Array.from(fear.gates, (g) => g.to), ['The Feerrott', 'Plane of Fear']);
+assert(!journey(byId.W7, byId.W6).gates.some((g) => g.from === 'Plane of Fear'));
+assert.equal(journey(null, byId.DRU10).partial, true);
+assert.deepEqual([...journey(null, byId.W1).gates.at(-1).entry], [459, -9000, 14]);
+assert.equal(journey(byId.PAL16, byId.Q4).port, undefined);
+assert(journey(byId.W1, byId.Q4).run < 5000);
+// A fixed progress fixture checks distance with ports instead of minimizing
+// unported hop counts, which penalizes an otherwise free teleport.
+const legs = [...routeTrips(route, null).values()];
+assert(legs.reduce((n, l) => n + l.run, 0) < 350000);
+assert(legs.reduce((n, l) => n + l.gates.length, 0) < 80);
 change('status', 'ready');
 checkNumbers();
 change('zone', 'permafrost');
@@ -300,8 +334,10 @@ change('status', 'open');
 change('start', 'permafrost');
 assert.equal(JSON.parse(saved).start, 'permafrost');
 assert.equal(remaining()[0], 'W4');
+const pinned = remaining();
 click('mark:W4');
-checkFreshPlan();
+assert.deepEqual(remaining(), pinned.slice(1));
+assert.equal(JSON.parse(saved).itinerary.anchor, 'W4');
 checkNumbers();
 click('undo');
 assert.equal(remaining()[0], 'W4');
@@ -310,4 +346,50 @@ for (const zh of [true, false]) {
   vm.runInContext(`zh = ${zh}; guide();`, context);
   checkGuideCopy(element.innerHTML, zh ? '使用指南' : 'Field guide');
 }
+// Reproduce the old NEC1 -> NEC13 jump. A saved route must survive reload,
+// view changes, auto-completion via the final item, and undo.
+function resetTo(selected, marks = []) {
+  context.resume = { selected, marks: new Set(marks) };
+  vm.runInContext('restore = resume', context);
+  click('restore');
+  change('start', '');
+}
+resetTo(['NEC']);
+const nec = remaining();
+assert.equal(nec[0], 'NEC1');
+assert.equal(nec[1], 'NEC13');
+click('mark:NEC1');
+assert.deepEqual(remaining(), nec.slice(1));
+assert.equal(JSON.parse(saved).itinerary.anchor, 'NEC1');
+assert(list.innerHTML.includes('NEC1 → Plane of Sky'));
+const reloaded = vm.createContext({
+  document: { ...context.document, addEventListener() {} }, navigator: context.navigator, localStorage: context.localStorage,
+  panel() {}, modal: context.modal, setTimeout() {}, clearTimeout() {},
+});
+for (const file of ['quests', 'travel', 'planner', 'app', 'events'])
+  vm.runInContext(fs.readFileSync(file + '.js', 'utf8'), reloaded);
+assert.deepEqual(Array.from(vm.runInContext('seen', reloaded), (t) => t.id), nec.slice(1));
+assert.equal(vm.runInContext('anchor.id', reloaded), 'NEC1');
+click('mode:class');
+click('mode:route');
+assert.deepEqual(remaining(), nec.slice(1));
+click('mark:NEC13.0');
+assert.deepEqual(remaining(), nec.slice(2));
+click('undo');
+assert.deepEqual(remaining(), nec.slice(1));
+click('plan');
+checkFreshPlan();
+assert.equal(JSON.parse(saved).itinerary.anchor, undefined);
+assert.equal(remainingRoute(nec.slice(1), ['NEC'], new Set()), null);
+assert.equal(remainingRoute(nec.toReversed(), ['NEC'], new Set()), null);
+assert.equal(remainingRoute(nec.map(() => 'NEC1'), ['NEC'], new Set()), null);
+// Follow the full combined run through dynamic faction, Lore and recovery
+// transitions. Every click should remove exactly one leading step.
+resetTo([...codes]);
+const sequence = remaining();
+for (const [i, id] of sequence.entries()) {
+  click('mark:' + id);
+  assert.deepEqual(remaining(), sequence.slice(i + 1), 'order changed after ' + id);
+}
+assert.equal(remaining().length, 0);
 console.log('OK');
