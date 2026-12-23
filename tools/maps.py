@@ -41,7 +41,12 @@ def project(zone):
                 continue
             x, y, z = map(float, fields[:3])
             name = re.sub('^(?:portal )?to ', '', label, flags=re.I)
+            if '(ferry to ship)' in name:
+                continue
+            name = name.replace('boat or translocator', 'translocator')
             exits.append([round(-y), round(-x), round(z), name.replace('Firiona Vie', "Tomar's Terrorfields")])
+    if zone == 'oot':
+        exits.append([262, -9202, 2, 'East Freeport / Butcherblock (translocator)'])
     packed = b''.join(struct.pack('<5h', *edge) for edge in sorted(contours))
     return [exits, base64.b64encode(packed).decode()]
 

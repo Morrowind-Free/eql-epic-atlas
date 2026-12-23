@@ -1,3 +1,30 @@
+// The two mapped Lower Guk approaches lead to different sides. Pair each
+// exit with its own return line and select the side of the first objective.
+const gukPassages = [
+  {
+    upper: ['Upper Guk', 1539, -78, -99],
+    lower: ['Lower Guk', 1510, -33, -100],
+    note: ['Undead side', '亡灵侧'],
+    tasks: ['E9', 'E10', 'Q3', 'MAG3'],
+  },
+  {
+    upper: ['Upper Guk', 1111, 621, -90],
+    lower: ['Lower Guk', 1110, 635, -90],
+    note: ['Live side', '活蛙侧'],
+    tasks: ['D2'],
+  },
+];
+const preferredEntrance = (t) => t?.z === 'gukbottom'
+  ? gukPassages.find((p) => p.tasks.includes(t.id))?.upper
+  : undefined;
+// Show local access tips only when the chosen trip uses that crossing.
+function gateNote(from, to, exit) {
+  if (translocators[to]?.[from]) return ['Translocator', '传送人'];
+  if (from === 'South Qeynos' && to === 'Qeynos Aqueducts')
+    return ['Dive near 175, −483', '在 175, −483 附近下水'];
+  if (from === 'Upper Guk' && to === 'Lower Guk')
+    return gukPassages.find((p) => p.upper[1] === exit[0] && p.upper[2] === exit[1])?.note;
+}
 const GATES = {
  "Temple of Cazic-Thule": [["The Feerrott", -1451, -108, 47]],
  "Plane of Sky": [
@@ -43,6 +70,7 @@ const GATES = {
   ]
  ],
  "Butcherblock Mountains": [
+  ["Ocean of Tears", 262, -9202, 2],
   [
    "South Kaladim",
    -57,
@@ -275,6 +303,7 @@ const GATES = {
   ]
  ],
  "Field of Bone": [
+  ["Timorous Deep", 5853, 3631, -1],
   [
    "East Cabilis",
    1356,
@@ -333,6 +362,7 @@ const GATES = {
   ]
  ],
  "East Freeport": [
+  ["Ocean of Tears", 262, -9202, 2],
   [
    "South Qeynos",
    11,
@@ -398,20 +428,7 @@ const GATES = {
    368
   ]
  ],
- "Lower Guk": [
-  [
-   "Upper Guk",
-   1539,
-   -78,
-   -99
-  ],
-  [
-   "Upper Guk",
-   1111,
-   621,
-   -90
-  ]
- ],
+ "Lower Guk": gukPassages.map((p) => p.upper),
  "Plane of Hate": [
   [
    "Oasis of Marr",
@@ -1220,12 +1237,7 @@ const GATES = {
   ]
  ],
  "Upper Guk": [
-  [
-   "Lower Guk",
-   1510,
-   -33,
-   -100
-  ],
+  ...gukPassages.map((p) => p.lower),
   [
    "Innothule Swamp",
    146,
@@ -1542,37 +1554,131 @@ const PORTS = [
   ['WIZ', 'Stonebrunt Mountains', -4531, 673, 0],
 ].map(([kind, zone, ...point]) => ({ kind, zone, point }));
 
-// The opposite zone line approximates where a crossing leaves the player.
-// The planes have no return line (EQL Wiki Travel Guide). Estimate both
-// Ocean of Tears arrivals using Portal to Ocean (spell 2279), not a ship's
-// intermediate stops. The two Timorous landings use spells 2291 and 2292.
+// The planes have no return line (EQL Wiki Travel Guide).
 const arrivalsWithoutExit = {
-  'Plane of Fear': [-1139, 1282],
-  'Plane of Hate': [-375, -354],
-  'Plane of Sky': [1415, 614],
-  'Ocean of Tears': [459, -9000, 14],
+  // The Hole's one-way portals are marked "from The Hole" in the
+  // bundled Brewall map layers (Neriak also matches Good's layer).
+  'Neriak Third Gate': [512, -811, -28],
+  'Erudin Palace': [630, 885, -33],
+  // EQL Zone_In markers for Fear/Sky and Alter Plane: Hate (666).
+  'Plane of Fear': [-781, 1030, 103],
+  'Plane of Hate': [-362, -353, 6],
+  'Plane of Sky': [1415, 547, -695],
 };
-const dockEntries = {
-  'Butcherblock Mountains': { 'East Freeport': [856, 3112, 11] },
+// Directed NPC links. Departures are EQL map markers in GATES. Landings
+// use spells_us.txt 2279–80, 2283, 2288–92. For links without a matching
+// spell use the destination NPC as an approximation (south for FoB → TD).
+const translocators = {
+  'Ocean of Tears': {
+    'Butcherblock Mountains': [459, -9000, 14],
+    'East Freeport': [459, -9000, 14],
+  },
+  'Butcherblock Mountains': {
+    // Narrik, near the dock in the bundled Good map. Approximate location
+    // from https://eqlbase.com/zones/oot/ (baseline spawn, not a landing).
+    'Ocean of Tears': [856, 3112, 11],
+    'East Freeport': [856, 3112, 11],
+    'Timorous Deep': [856, 3112, 11],
+  },
+  'East Freeport': { 'South Qeynos': [-14, -977, -52], 'Ocean of Tears': [-14, -977, -52] },
+  'South Qeynos': { 'East Freeport': [15, 176, 3], "Erud's Crossing": [15, 176, 3] },
+  "Erud's Crossing": { 'South Qeynos': [-1773, 690, 3], Erudin: [-1773, 690, 3] },
+  Erudin: { "Erud's Crossing": [95, -341, 23] },
+  'Field of Bone': { 'Timorous Deep': [2271, 1746, -153] },
+  'Oasis of Marr': { 'Timorous Deep': [883, -833, -4] },
   'Timorous Deep': {
+    'Field of Bone': [-4543, -3257, 16],
     'Oasis of Marr': [6015, 3483, 1],
     'Butcherblock Mountains': [-4613, -3282, 19],
   },
 };
 const exitsByZone = new Map(Object.keys(GATES).map((name) => [name, []]));
 for (const [to, gates] of Object.entries(GATES)) {
-  for (const [from, ...exit] of gates) {
-    const reverse = GATES[from].find(([name]) => name === to);
-    const entry = dockEntries[to]?.[from] ?? reverse?.slice(1) ?? arrivalsWithoutExit[to];
-    exitsByZone.get(from).push({ from, exit, to, entry });
+  for (const line of gates) {
+    const [from, ...exit] = line;
+    const passage = gukPassages.find((p) => p.upper === line || p.lower === line);
+    const reverse = passage
+      ? (passage.upper === line ? passage.lower : passage.upper)
+      : GATES[from].find(([name]) => name === to);
+    const landing = translocators[to]?.[from];
+    const entry = landing ?? reverse?.slice(1) ?? arrivalsWithoutExit[to];
+    exitsByZone.get(from).push({ from, exit, to, entry, line, npc: !!landing });
   }
 }
-const walking = (a, b) => Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]));
-// Use one state per arrival gate, not one per zone. A more distant entrance
-// can be much closer to the onward exit or the actual quest pin. Allow a
-// small loading cost per crossing so a string of boats doesn't win for a
-// tiny saving. Ports themselves are free. Display only the measured run.
-const crossingCost = 150;
+// In-zone pads bridge otherwise disconnected floors. Paired from the EQL
+// and bundled Brewall markers. The guild exit does not reverse its entrance.
+const localPads = {
+  Erudin: [
+    [[-1405, -254, -44], [-1399, -310, 37]],
+    [[-1399, -310, 37], [-1405, -254, -44]],
+    [[-645, -278, 65], [-329, -7, 27]],
+    [[-329, -7, 27], [-645, -278, 65]],
+  ],
+  'South Felwithe': [
+    [[458, -601, 30], [584, -602, -7]],
+    [[746, -532, 3], [301, -586, -12]],
+  ],
+};
+// The generator also reads this file without the optional distance table.
+const walkIndex = new Map();
+if (typeof WALK_ROUTES !== 'undefined') {
+  for (const [zone, data] of Object.entries(WALK_ROUTES)) {
+    const index = new Map(data.points.map((p, i) => [p.join(), i]));
+    walkIndex.set(zone, { ...data, index });
+  }
+}
+function floorEstimate(zone, p) {
+  const data = walkIndex.get(zone);
+  return data?.heights[data.index.get(p.join())] ?? undefined;
+}
+function coordinates(zone, p, area = false) {
+  const height = p.length === 2 ? floorEstimate(zone, p) : undefined;
+  return (area ? '≈ ' : '') + p.join(', ') +
+    (height == null ? '' : (area ? ', ' : ', ≈') + height);
+}
+const legCache = new Map();
+// Search the tiny set of in-zone transfers only through connected walks.
+// A straight-line fallback to an unreachable pad would bypass locked floors.
+function pathViaPads(data, zone, a, b) {
+  const distance = (p, q) => {
+    const i = data.index.get(p.join()), j = data.index.get(q.join());
+    if (i == null || j == null) return Infinity;
+    return i === j ? 0 : data.distances[i * data.points.length + j] || Infinity;
+  };
+  let run = distance(a, b), steps = [];
+  function visit(start, total, path) {
+    for (const [exit, entry] of localPads[zone]) {
+      if (path.some(step => step.exit === exit)) continue;
+      const walk = distance(start, exit);
+      if (total + walk >= run) continue;
+      const next = [...path, { exit, entry, walk }];
+      const length = total + walk + distance(entry, b);
+      if (length < run) {
+        run = length;
+        steps = next;
+      }
+      visit(entry, total + walk, next);
+    }
+  }
+  visit(a, 0, []);
+  return steps.length ? { method: 'path', run, steps } : null;
+}
+function measure(zone, a, b) {
+  if (!a || !b) return { method: 'unknown', run: 0 };
+  const key = zone + '/' + a.join() + '/' + b.join();
+  if (legCache.has(key)) return legCache.get(key);
+  const data = walkIndex.get(zone);
+  const i = data?.index.get(a.join()), j = data?.index.get(b.join());
+  const path = data?.distances[i * data.points.length + j];
+  const direct = Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]));
+  const via = data && localPads[zone] && pathViaPads(data, zone, a, b);
+  const leg = via || (path ? { method: 'path', run: path } :
+    { method: direct || a[2] !== b[2] ? 'direct' : 'same', run: direct });
+  legCache.set(key, leg);
+  return leg;
+}
+// Each arrival has its own remaining walk. A transfer has zero length,
+// including at a translocator. Only the walks on either side count.
 function arrivals(sources, baseline = new Map()) {
   const best = new Map(), byZone = new Map(), queue = [...sources];
   while (queue.length) {
@@ -1584,11 +1690,11 @@ function arrivals(sources, baseline = new Map()) {
     // Don't use an unknown landing as a free shortcut through a zone.
     if (!here.point && here.gate) continue;
     for (const gate of exitsByZone.get(here.zone)) {
-      const run = here.point ? walking(here.point, gate.exit) : 0;
-      const cost = here.cost + run + crossingCost;
+      const leg = measure(here.zone, here.point, gate.exit);
+      const cost = here.cost + leg.run;
       if (cost >= best.get(gate)?.cost || cost >= baseline.get(gate)?.cost) continue;
       const next = {
-        zone: gate.to, point: gate.entry, gate, cost, previous: here,
+        zone: gate.to, point: gate.entry, gate, cost, previous: here, leg,
         port: here.port, partial: here.partial || !here.point,
       };
       best.set(gate, next);
@@ -1601,30 +1707,58 @@ function arrivals(sources, baseline = new Map()) {
 // just once. A walk from the last objective need only beat these labels.
 const byPort = arrivals(PORTS.map((port) => ({ ...port, port, cost: 0 })));
 const walks = new Map(), journeys = new Map();
-// Explicit sequences end at the last pin. Roaming mobs, alternative camps
-// and round trips use the first pin as a representative position.
-const endAtLast = new Set('S2 S5 S8 E6 C3 D1 E15 C8 C14 S12 E27 S17 PAL23'.split(' '));
+// Include explicit walks and returns. Do not visit every patrol marker
+// or alternative camp. Indices below are zero-based.
+const endAtLast = new Set('S2 S5 S8 E6 C3 D1 E15 C8 C14 S12 E20 E21 E27 S17 PAL1 PAL23'.split(' '));
+const pinOrder = {
+  E7: [0, 1, 0, 1],
+  DRU5: [0, 1, 2, 3, 4, 0], RNG5: [0, 1, 2, 3, 4, 0],
+  BST3: [0, 1, 0], BST5: [0, 1, 0], BST6: [0, 1, 0], BST8: [0, 1, 0],
+  PAL20: [0, 1, 0],
+};
+const stopsAt = t => pinOrder[t.id]?.map(i => t.p[i]) ??
+  (endAtLast.has(t.id) ? t.p : t.p.slice(0, 1));
+const departure = t => stopsAt(t).at(-1);
+function bestTrip(paths, to) {
+  const zone = ZONES[to.z], target = to.p[0];
+  const entrance = preferredEntrance(to);
+  let best;
+  for (const options of paths) {
+    for (const path of options.byZone.get(zone) || []) {
+      if (entrance && path.gate && path.gate.line !== entrance) continue;
+      const leg = measure(zone, path.point, target);
+      const cost = path.cost + leg.run;
+      // A one-way exit with no known landing must not outrank a measured path.
+      const unknown = !!path.gate && !path.point;
+      if (!best || (best.unknown && !unknown) || (unknown === best.unknown && cost < best.cost)) {
+        best = { path, leg, cost, unknown, partial: path.partial || !path.point || !target };
+      }
+    }
+  }
+  if (!best) return null;
+  const gates = [], legs = [best.leg];
+  for (let p = best.path; p.gate; p = p.previous) {
+    gates.unshift(p.gate);
+    legs.unshift(p.leg);
+  }
+  // Only include verified sequences. Never run through every alternative
+  // spawn or patrol point. This suffix is constant for all approaches.
+  const pins = stopsAt(to);
+  for (let i = 1; i < pins.length; i++) {
+    const leg = measure(zone, pins[i - 1], pins[i]);
+    legs.push(leg);
+    best.cost += leg.run;
+  }
+  return { port: best.path.port, gates, legs, cost: best.cost, run: best.cost, partial: !!best.partial };
+}
 function journey(from, to) {
   const origin = from?.id || from?.z || '';
   if (!journeys.has(origin)) journeys.set(origin, new Map());
   const row = journeys.get(origin);
   if (row.has(to)) return row.get(to);
-  const zone = ZONES[to.z], target = to.p[0];
-  let best;
-  function consider(paths) {
-    for (const path of paths.byZone.get(zone) || []) {
-      const run = path.point && target ? walking(path.point, target) : 0;
-      const cost = path.cost + run;
-      // A one-way exit with no known landing must not outrank a measured path.
-      const unknown = !!path.gate && !path.point;
-      if (!best || (best.unknown && !unknown) || (unknown === best.unknown && cost < best.cost)) {
-        best = { path, cost, unknown, partial: path.partial || !path.point || !target };
-      }
-    }
-  }
   if (from) {
     if (!walks.has(origin)) {
-      const point = endAtLast.has(from.id) ? from.p.at(-1) : from.p[0];
+      const point = departure(from);
       const source = { zone: ZONES[from.z], point, cost: 0 };
       // An unpinned task is not a known exit. An explicit zone-only start
       // can use any of its exits, with that first leg marked as unmeasured.
@@ -1632,16 +1766,9 @@ function journey(from, to) {
         ? { byZone: new Map([[source.zone, [source]]]) }
         : arrivals([source], byPort.best));
     }
-    consider(walks.get(origin));
   }
-  consider(byPort);
-  if (!best) throw Error('No access to ' + zone);
-  const gates = [];
-  for (let p = best.path; p.gate; p = p.previous) gates.unshift(p.gate);
-  const trip = {
-    port: best.path.port, gates, cost: best.cost,
-    run: best.cost - gates.length * crossingCost, partial: !!best.partial,
-  };
+  const trip = bestTrip(from ? [walks.get(origin), byPort] : [byPort], to);
+  if (!trip) throw Error('No access to ' + ZONES[to.z]);
   row.set(to, trip);
   return trip;
 }

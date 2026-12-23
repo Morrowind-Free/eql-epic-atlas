@@ -427,27 +427,56 @@ function items(t) {
     '</div>'
   );
 }
+function gateTip(from, to, exit) {
+  const note = gateNote(from, to, exit);
+  return note ? ' <small>(' + L(...note) + ')</small>' : '';
+}
 function travelHint(t) {
-  const trip = trips.get(t);
-  if (!trip || mode !== 'route') return '';
-  const { port, from, gates, run, partial, target } = trip;
+  if (mode === 'items' || anywhere(t)) return '';
+  // A class guide has no preceding itinerary. Show its best independent
+  // port approach without changing the combined route or saved position.
+  const trip = mode === 'class' ? { ...journey(null, t), target: t } : trips.get(t);
+  if (!trip) return '';
+  const { port, from, gates, legs, run, partial, target } = trip;
   if (!port && !gates.length && !run) return '';
   const source = port
     ? port.kind + L(' port · ', ' 传送 · ') + E(port.zone)
     : L('From ', '从 ') + E(from.id || ZONES[from.z]);
   const chain = gates.map((g) => ' → ' + E(g.to)).join('');
-  const distance = (partial ? L('Known legs', '已知路段') : L('Run', '跑距')) + ' ≈ ' + run;
-  const loc = (p) => ' <span class="loc">' + p.join(', ') + '</span>';
+  const distance = partial && !run ? L('Run unknown', '跑距未知') :
+    (partial ? L('Known legs', '已知路段') : L('Run', '跑距')) + ' ≈ ' + run;
+  const straight = legs.some(l => l.method === 'direct');
+  const routed = legs.some(l => l.method === 'path');
+  const basis = !run ? '' : straight
+    ? (routed ? L(' · Includes straight legs', ' · 含直线') : L(' · Straight', ' · 直线'))
+    : L(' · Path', ' · 寻路');
+  const loc = (zone, p) => ' <span class="loc">' + coordinates(zone, p) + '</span>';
+  function length(leg) {
+    if (leg.method === 'unknown') return L('Unknown', '距离未知');
+    if (leg.method === 'same') return L('Same spot', '原地');
+    const pads = (leg.steps || []).map(({ exit, entry, walk }) =>
+      '<br>' + L('Walk ', '跑 ') + walk + L(' to pad ', ' 到传送台 ') + exit.join(', ') +
+      ' → ≈ ' + entry.join(', ')).join('');
+    const tail = pads ? '<br>' + L('Walk ', '再跑 ') +
+      (leg.run - leg.steps.reduce((sum, s) => sum + s.walk, 0)) : '';
+    return (leg.method === 'path' ? L('Path', '寻路') : L('Straight', '直线')) + ' ≈ ' + leg.run + pads + tail;
+  }
+  const zone = ZONES[target.z];
+  const pins = stopsAt(target);
+  const start = port?.point || (from && departure(from));
   return (
     '<details class="trip"><summary>' + source + chain +
-    (target !== t ? ' → ' + target.id : '') + ' · ' + distance + '</summary>' +
-    (port ? '<p>' + L('Land in ', '落点 ') + E(port.zone) + loc(port.point) + '</p>' : '') +
-    gates.map((g) => '<p>' + E(g.from) + loc(g.exit) + ' → ' + E(g.to) +
-      (g.entry ? ' ≈' + loc(g.entry) : L(' (arrival unknown)', '（落点未知）')) + '</p>').join('') +
-    (target.p.length ? '<p>→ ' + target.id + loc(target.p[0]) + '</p>' : '') +
+    (target !== t ? ' → ' + target.id : '') + ' · ' + distance + basis + '</summary>' +
+    (start ? '<p>' + (port ? L('Land in ', '落点 ') : L('Start in ', '起点 ')) +
+      E(port?.zone || ZONES[from.z]) + loc(port?.zone || ZONES[from.z], start) + '</p>' : '') +
+    gates.map((g, i) => '<p>' + length(legs[i]) + ' · ' + E(g.from) + loc(g.from, g.exit) +
+      gateTip(g.from, g.to, g.exit) + ' → ' + E(g.to) +
+      (g.entry ? ' ≈' + loc(g.to, g.entry) : L(' (arrival unknown)', '（落点未知）')) + '</p>').join('') +
+    legs.slice(gates.length).map((leg, i) => '<p>' + length(leg) + ' · ' + E(zone) + ' → ' +
+      target.id + (pins[i] ? loc(zone, pins[i]) : L(' (no fixed pin)', '（无定点）')) + '</p>').join('') +
     '<small>' + L(
-      'Straight-line estimates to the first pin. Zone entries use the return exit where available. Check keys and boat routes.',
-      '按平面直线估算到首个图钉的跑距，入区位置通常取反向出口。请核对钥匙和船运条件。',
+      'Paths use static terrain. Straight lines fill gaps. Entries and heights marked ≈ are approximate. Check doors and keys.',
+      '寻路按静态地形估算，无法可靠寻路时用平面直线。≈ 标注的落点和高度为估计值，请核对门锁和钥匙。',
     ) + '</small></details>'
   );
 }
@@ -469,10 +498,10 @@ function card(t) {
     '<h4>' +
     reference(t) +
     '</h4><span class="flex"></span>' +
-    tip('map:' + t.id, 'map', L('View map', '查看地图')) +
+    (anywhere(t) ? '' : tip('map:' + t.id, 'map', L('View map', '查看地图'))) +
     '</div>' +
     '<div class="body"><div class="mini">' +
-    (mode !== 'route' ? link(ZONES[t.z]) + ' · ' : '') +
+    (mode !== 'route' ? (anywhere(t) ? L('Anywhere', '任意地点') : link(ZONES[t.z])) + ' · ' : '') +
     t.id +
     (optional(t) ? ' · ' + L('Recovery', '补救') : '') +
     (t.p.length
@@ -480,8 +509,7 @@ function card(t) {
         act(
           'map:' + t.id,
           glyph('pin', 13) +
-            (t.area ? '≈ ' : '') +
-            t.p[0].join(', ') +
+            coordinates(ZONES[t.z], t.p[0], t.area) +
             (t.p.length > 1 ? ' +' + (t.p.length - 1) : ''),
           'loc',
         )
@@ -556,7 +584,8 @@ function list() {
       '<div class="stop">' +
       (g.c
         ? badge(g.c) + '<h3>' + title(g.c) + '</h3>' + act('class:' + g.c, CLASSES[g.c][2], 'text')
-        : '<span class="num">' + g.i + '</span><h3>' + link(ZONES[g.z]) + '</h3>') +
+        : '<span class="num">' + g.i + '</span><h3>' +
+          (g.batch.every(anywhere) ? L('Anywhere', '任意地点') : link(ZONES[g.z])) + '</h3>') +
       '<small>' +
       g.batch.length +
       '</small></div>' +

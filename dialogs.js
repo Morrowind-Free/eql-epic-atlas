@@ -62,7 +62,8 @@ function openClass(c) {
         .map((t) =>
           act(
             'jump:' + t.id,
-            (done(t) ? '✓ ' : '') + t.id + ' · ' + E(t.n) + '<small>' + E(ZONES[t.z]) + '</small>',
+            (done(t) ? '✓ ' : '') + t.id + ' · ' + E(t.n) + '<small>' +
+              (anywhere(t) ? L('Anywhere', '任意地点') : E(ZONES[t.z])) + '</small>',
             'peer',
           ),
         )
@@ -87,8 +88,8 @@ function guide() {
       ) +
       '</p><p>' +
       L(
-        'Expand a travel line to see the landing, exits and estimated run to the first pin. Both WIZ and DRU ports are free in the planner. Distances use straight lines within zones. Known legs omit missing coordinates. Check keys, boats, raid access and lockouts in game.',
-        '展开步骤里的路线提示，可查看传送落点、途经区线和到首个图钉的估算跑距。WIZ 和 DRU 常规传送均按免费计算，区内取平面直线。“已知路段”不含缺坐标的部分。钥匙、船运、团本入口与锁定请在游戏内确认。',
+        'Expand a travel line for each walk, zone line and translocator. Only running distance counts. WIZ and DRU ports and NPC transfers add zero distance. Path estimates use static terrain, with straight lines for uncertain paths. Known legs omit missing coordinates. Check keys, raid access and lockouts in game.',
+        '展开路线提示，逐段查看跑距、区线和传送人。只计算跑距，WIZ、DRU 和传送人传送本身均计零。优先按静态地形寻路，不可靠的路段按平面直线估算。“已知路段”不含缺坐标的部分。钥匙、团本入口与锁定请在游戏内确认。',
       ) +
       '</p><p>' +
       L(

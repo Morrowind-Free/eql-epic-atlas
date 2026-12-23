@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const context = vm.createContext({});
-for (const file of ['quests', 'travel', 'planner', 'maps'])
+for (const file of ['quests', 'distances', 'travel', 'planner', 'maps'])
   vm.runInContext(fs.readFileSync(file + '.js', 'utf8'), context);
 const {
   QUESTS,
@@ -242,7 +242,8 @@ click('mark:R12.0');
 assert(!remaining().includes('D1'));
 element.open = true;
 vm.runInContext(fs.readFileSync('dialogs.js', 'utf8'), context);
-// Finish the Qeynos stop, then compare the live route with a fresh plan.
+// Finishing the first steps must preserve the suffix even when an explicit
+// replan from the default start would choose a different order.
 const progress = 'E11 M3 W10 W11 M4 E15 C8 W12 E22 W2 E1 R2 R3 E3 W3 M2 R4 E4 E2 E6 M10 W15 C5'.split(' ');
 context.resume = { selected: five, marks: new Set(progress) };
 vm.runInContext('restore = resume', context);
@@ -260,10 +261,14 @@ function checkNumbers() {
   assert.deepEqual(shown, directory.slice(0, shown.length));
 }
 for (const id of ['E5', 'R5.0']) {
+  const before = remaining();
   click('mark:' + id);
-  checkFreshPlan();
+  if (before[0] === id.split('.')[0]) assert.deepEqual(remaining(), before.slice(1));
+  else checkFreshPlan();
   checkNumbers();
 }
+click('plan');
+checkFreshPlan();
 assert.equal(remaining().length, 77);
 // These drops can be collected independently. Only the later trades require them.
 for (const id of ['W4', 'W7', 'E8']) {
@@ -280,6 +285,22 @@ const { journey, routeTrips, remainingRoute, PORTS, GATES } = vm.runInContext(
 );
 assert.equal(PORTS.filter((p) => p.kind === 'DRU').length, 14);
 assert.equal(PORTS.filter((p) => p.kind === 'WIZ').length, 12);
+// Cross-zone directions belong to the calculated trip. Scan both languages
+// for embedded zone lines, including the Unicode minus used in the guides.
+const gateCoords = new Set(Object.values(GATES).flat().map(([, y, x]) => y + ',' + x));
+for (const { id, zh, en } of QUESTS) {
+  for (const text of [zh, en]) {
+    for (const [, y, x] of text.replaceAll('−', '-').matchAll(/(-?\d+)\s*,\s*(-?\d+)/g))
+      assert(!gateCoords.has(y + ',' + x), id + ' hard-coded zone line ' + y + ',' + x);
+  }
+}
+for (const id of ['E9', 'E10', 'MAG3', 'Q3', 'D2']) {
+  const gate = journey(null, byId[id]).gates.at(-1);
+  const live = id === 'D2';
+  assert.deepEqual([...gate.exit], live ? [1111, 621, -90] : [1539, -78, -99]);
+  assert.deepEqual([...gate.entry], live ? [1110, 635, -90] : [1510, -33, -100]);
+  assert(MAPS.gukbottom[0].some((p) => gate.entry.every((v, i) => v === p[i])));
+}
 for (const p of PORTS) {
   assert(GATES[p.zone] && p.point.length === 3 && p.point.every(Number.isFinite));
 }
@@ -293,8 +314,9 @@ for (const t of QUESTS) {
 const sky = journey(byId.W7, byId.C11);
 assert.equal(sky.port.kind, 'WIZ');
 assert.equal(sky.gates.length, 0);
-assert.equal(sky.cost, 130);
-assert.equal(sky.run, 130);
+assert.equal(sky.cost, sky.run);
+assert(sky.run >= 130 && sky.run < 180);
+assert.equal(sky.legs[0].method, 'path');
 assert.equal(journey(null, byId.W15).port.kind, 'DRU');
 assert.equal(journey(byId.W15, byId.C11).port.kind, 'WIZ');
 assert.equal(journey(byId.W15, byId.PAL13).port, undefined);
@@ -305,7 +327,9 @@ const mist = journey(null, byId.S19);
 assert.equal(mist.port.kind, 'WIZ');
 assert.equal(mist.gates.length, 1);
 assert.deepEqual([...mist.gates[0].entry], [0, -852, -1]);
-assert.equal(mist.run, Math.round(Math.hypot(1560, 5417)) + Math.round(Math.hypot(144, 1049)));
+assert.equal(mist.legs.at(-1).method, 'direct');
+assert.equal(mist.legs.at(-1).run, Math.round(Math.hypot(144, 1049)));
+assert(mist.legs[0].run >= Math.round(Math.hypot(1560, 5417)));
 const fear = journey(null, byId.W7);
 assert.equal(fear.port.zone, 'Temple of Cazic-Thule');
 assert.deepEqual(Array.from(fear.gates, (g) => g.to), ['The Feerrott', 'Plane of Fear']);
@@ -313,12 +337,11 @@ assert(!journey(byId.W7, byId.W6).gates.some((g) => g.from === 'Plane of Fear'))
 assert.equal(journey(null, byId.DRU10).partial, true);
 assert.deepEqual([...journey(null, byId.W1).gates.at(-1).entry], [459, -9000, 14]);
 assert.equal(journey(byId.PAL16, byId.Q4).port, undefined);
-assert(journey(byId.W1, byId.Q4).run < 5000);
-// A fixed progress fixture checks distance with ports instead of minimizing
-// unported hop counts, which penalizes an otherwise free teleport.
+assert(journey(byId.W1, byId.Q4).run < 5200);
+// Compare distance in the same model. More transfers may shorten the run.
 const legs = [...routeTrips(route, null).values()];
-assert(legs.reduce((n, l) => n + l.run, 0) < 350000);
-assert(legs.reduce((n, l) => n + l.gates.length, 0) < 80);
+assert(legs.reduce((n, l) => n + l.run, 0) <= 364432);
+assert(legs.reduce((n, l) => n + l.run, 0) < legs.reduce((n, l) => n + journey(null, l.target).run, 0));
 change('status', 'ready');
 checkNumbers();
 change('zone', 'permafrost');
@@ -354,7 +377,31 @@ function resetTo(selected, marks = []) {
   click('restore');
   change('start', '');
 }
-resetTo(['NEC']);
+// The same card can start from a port or the actual preceding zone. In
+// class view there is no previous stop, so show the independent approach.
+resetTo(['CLR'], QUESTS.filter((t) => t.c === 'CLR' && t.id !== 'C4').map((t) => t.id));
+for (const zh of [true, false]) {
+  vm.runInContext(`zh = ${zh}; render()`, context);
+  assert.match(list.innerHTML, /DRU .*?Lavastorm Mountains → Temple of Solusek Ro/);
+  assert.match(list.innerHTML, /1339, 328, 145/);
+  assert.doesNotMatch(list.innerHTML, /Nektulos/);
+  assert.match(list.innerHTML, /09:00–21:00/);
+  change('start', 'soltemple');
+  assert(!list.innerHTML.includes('Lavastorm'));
+  click('mode:class');
+  assert.match(list.innerHTML, /Lavastorm Mountains → Temple of Solusek Ro/);
+  click('mode:route');
+  assert(!list.innerHTML.includes('Lavastorm'));
+  change('start', '');
+}
+resetTo(['ENC'], QUESTS.filter((t) => t.c === 'ENC' && t.id !== 'E16').map((t) => t.id));
+assert.match(list.innerHTML, /WIZ port · Greater Faydark → North Felwithe → South Felwithe/);
+assert.match(list.innerHTML, /344, -721, -15/);
+assert(!byId.E16.en.includes('Greater Faydark') && !byId.E16.zh.includes('Greater Faydark'));
+resetTo(['SHD'], QUESTS.filter((t) => t.c === 'SHD' && t.id !== 'SHD15').map((t) => t.id));
+assert.match(list.innerHTML, /Anywhere/);
+assert.doesNotMatch(list.innerHTML, /The Hole|class="trip"|map:SHD15/);
+resetTo(['NEC'], ['NEC4']);
 const nec = remaining();
 assert.equal(nec[0], 'NEC1');
 assert.equal(nec[1], 'NEC13');
@@ -366,7 +413,7 @@ const reloaded = vm.createContext({
   document: { ...context.document, addEventListener() {} }, navigator: context.navigator, localStorage: context.localStorage,
   panel() {}, modal: context.modal, setTimeout() {}, clearTimeout() {},
 });
-for (const file of ['quests', 'travel', 'planner', 'app', 'events'])
+for (const file of ['quests', 'distances', 'travel', 'planner', 'app', 'events'])
   vm.runInContext(fs.readFileSync(file + '.js', 'utf8'), reloaded);
 assert.deepEqual(Array.from(vm.runInContext('seen', reloaded), (t) => t.id), nec.slice(1));
 assert.equal(vm.runInContext('anchor.id', reloaded), 'NEC1');
@@ -392,4 +439,5 @@ for (const [i, id] of sequence.entries()) {
   assert.deepEqual(remaining(), sequence.slice(i + 1), 'order changed after ' + id);
 }
 assert.equal(remaining().length, 0);
+require('./navigation.cjs');
 console.log('OK');

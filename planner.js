@@ -2,6 +2,7 @@
 const byId = Object.fromEntries(QUESTS.map((t) => [t.id, t]));
 const codes = Object.keys(CLASSES).sort();
 const optional = (t) => /^[DQ]\d/.test(t.id);
+const anywhere = (t) => ['DRU11', 'RNG11', 'SHD15'].includes(t.id);
 const main = (c) => QUESTS.filter((t) => t.c === c && !optional(t));
 const slot = (t, i) => t.id + '.' + i;
 const parts = (t) => [...t.items, ...(t.materials || [])];
@@ -108,20 +109,41 @@ function remainingRoute(ids, selected, marks) {
 function routeTrips(stops, from) {
   const trips = new Map();
   for (const g of stops) {
-    const first = firstPin(g);
+    const arrival = g.batch.find((t) => !anywhere(t));
+    if (!arrival) continue;
+    const first = g.batch.find((t) => t.p.length) || arrival;
     for (const t of g.batch) {
       if (!t.p.length && t !== first) continue;
       const trip = journey(from, t);
-      trips.set(t === first ? g.batch[0] : t, { ...trip, from, target: t });
+      trips.set(t === first ? arrival : t, { ...trip, from, target: t });
       from = t;
     }
   }
   return trips;
 }
 
+// A locally short first walk can force several long return visits. Try a
+// nearest-first seed and a grouped seed, then compare the actual itineraries
+// using only their total run, including all mandatory walks within steps.
+function plan(selected, marks, start = '') {
+  const nearest = buildRoute(selected, marks, start, false);
+  if (nearest.length < 2) return nearest;
+  const grouped = buildRoute(selected, marks, start, true);
+  const total = stops => {
+    let sum = 0;
+    for (const trip of routeTrips(stops, startAt(start)).values()) sum += trip.run;
+    return sum;
+  };
+  return total(grouped) < total(nearest) ? grouped : nearest;
+}
+function seedCost(last, g, grouped) {
+  const run = costTo(last, firstPin(g));
+  if (!grouped) return run;
+  return last?.z === g.z ? -1 : run / Math.sqrt(g.batch.length);
+}
 // Groups are topologically ordered. A stop can unlock more work without leaving.
 // Reserve a second visit when an outside requirement cannot yet be met.
-function plan(selected, marks, start = '') {
+function buildRoute(selected, marks, start, grouped) {
   const pending = pendingTasks(selected, marks);
   const route = [],
     met = new Set(marks);
@@ -134,12 +156,12 @@ function plan(selected, marks, start = '') {
       possible.get(t.z).push(t);
     }
     if (!possible.size) throw Error('Dependency cycle: ' + [...pending].map((t) => t.id));
-    // Seed with nearby ready work, favouring stops that unlock several tasks.
+    // Seed with the shortest available run. Honour a fixed start.
     if (possible.has('airplane') && last?.z !== 'airplane' && pending.has(byId.M2))
       possible.delete('airplane');
     let z, best = Infinity;
     for (const [zone, batch] of possible) {
-      const value = zone === last?.z ? -1 : costTo(last, firstPin({ batch })) / Math.sqrt(batch.length);
+      const value = !route.length && zone === start ? -2 : seedCost(last, { z: zone, batch }, grouped);
       if (value < best) {
         z = zone;
         best = value;
@@ -160,12 +182,12 @@ function plan(selected, marks, start = '') {
     route.push({ z, batch });
     last = lastPin(route.at(-1));
   }
-  return consolidate(route, selected, marks, start);
+  return consolidate(route, selected, marks, start, grouped);
 }
 
 // Merge two stops only if no outside stop lies on a dependency path
 // between them. Keep an explicit starting visit.
-function consolidate(stops, selected, marks, start) {
+function consolidate(stops, selected, marks, start, grouped) {
   const owner = new Map(),
     deps = new Map();
   for (const g of stops)
@@ -220,8 +242,7 @@ function consolidate(stops, selected, marks, start) {
     let best, score = Infinity;
     for (const [g, req] of edges) {
       if (req.size) continue;
-      const value = g === fixed ? -2 :
-        last?.z === g.z ? -1 : costTo(last, firstPin(g)) / Math.sqrt(g.batch.length);
+      const value = g === fixed ? -2 : seedCost(last, g, grouped);
       if (value < score) {
         best = g;
         score = value;

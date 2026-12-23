@@ -67,7 +67,7 @@ document.addEventListener('click', (event) => {
           '<span class="num">' +
             g.i +
             '</span><span>' +
-            E(ZONES[g.z]) +
+            (ts.every(anywhere) ? L('Anywhere', '任意地点') : E(ZONES[g.z])) +
             '<br><small>' +
             cc.join(' · ') +
             '</small></span><small>' +
@@ -176,7 +176,7 @@ document.addEventListener('click', (event) => {
       if (refresh && isDone && route[0]?.batch[0] === active) {
         snapshot = itinerary();
         snapshot.ids.shift();
-        if (active.p.length || anchor?.z !== active.z) snapshot.anchor = active.id;
+        if (!anywhere(active) && (active.p.length || anchor?.z !== active.z)) snapshot.anchor = active.id;
       }
       if (isDone) toast(L('Saved · Undo ↶', '已保存 · 可撤销 ↶'));
       break;
