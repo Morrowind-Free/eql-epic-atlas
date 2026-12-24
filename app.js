@@ -176,7 +176,7 @@ function rich(s) {
 }
 const backup = () => ({ format: 'epic-atlas/1', selected: [...selected], marks: [...marks] });
 const itinerary = () => ({
-  start, anchor: anchor?.id, ids: route.flatMap((g) => g.batch.map((t) => t.id)),
+  start, loadSeconds, anchor: anchor?.id, ids: route.flatMap((g) => g.batch.map((t) => t.id)),
 });
 let storageError = false;
 try {
@@ -185,6 +185,7 @@ try {
     const o = JSON.parse(raw);
     ({ selected, marks } = readBackup(raw));
     if (typeof o.start === 'string' && Object.hasOwn(ZONES, o.start)) start = o.start;
+    setLoadSeconds(o.loadSeconds);
     savedRoute = o.itinerary;
     zh = o.zh;
     light = o.light;
@@ -194,7 +195,7 @@ try {
 }
 function save() {
   try {
-    localStorage.setItem(key, JSON.stringify({ ...backup(), zh, light, start, itinerary: itinerary() }));
+    localStorage.setItem(key, JSON.stringify({ ...backup(), zh, light, start, loadSeconds, itinerary: itinerary() }));
   } catch {
     storageError = true;
   }
@@ -210,7 +211,8 @@ function checkpoint() {
   if (historyStack.length > 50) historyStack.shift();
 }
 function replan(keepLimit = false, snapshot = null) {
-  const resumed = snapshot?.start === start && remainingRoute(snapshot.ids, selected, marks);
+  const resumed = snapshot?.start === start && (snapshot.loadSeconds ?? loadSeconds) === loadSeconds &&
+    remainingRoute(snapshot.ids, selected, marks);
   route = resumed || plan(selected, marks, start);
   const last = resumed && typeof snapshot.anchor === 'string' && byId[snapshot.anchor];
   anchor = last && selected.includes(last.c) && done(last) ? last : null;
@@ -380,6 +382,7 @@ function frame() {
         '">' +
         zoneOptions(start, L('Auto start', '自动选起点')) +
         '</select>' +
+        act('loadTime', L('Zoning ', '过区 ') + loadSeconds + L('s', ' 秒'), 'text') +
         act('tour', '', 'text', 'id="tour"') +
         act('next', L('Next ready', '下一可做') + glyph('arrow', 15), 'text') +
         '</div>'
@@ -427,6 +430,7 @@ function items(t) {
     '</div>'
   );
 }
+const portName = port => L(port.kind, port.kind === 'DRU' ? '德鲁伊' : '巫师');
 function gateTip(from, to, exit) {
   const note = gateNote(from, to, exit);
   return note ? ' <small>(' + L(...note) + ')</small>' : '';
@@ -440,33 +444,30 @@ function travelHint(t) {
   const { port, from, gates, legs, run, partial, target } = trip;
   if (!port && !gates.length && !run) return '';
   const source = port
-    ? port.kind + L(' port · ', ' 传送 · ') + E(port.zone)
-    : L('From ', '从 ') + E(from.id || ZONES[from.z]);
+    ? portName(port) + L(' port · ', '传送 · ') + E(port.zone)
+    : L('From ', '从 ') + E(ZONES[from.z]);
   const chain = gates.map((g) => ' → ' + E(g.to)).join('');
-  const distance = partial && !run ? L('Run unknown', '跑距未知') :
-    (partial ? L('Known legs', '已知路段') : L('Run', '跑距')) + ' ≈ ' + run;
-  const straight = legs.some(l => l.method === 'direct');
-  const routed = legs.some(l => l.method === 'path');
-  const basis = !run ? '' : straight
-    ? (routed ? L(' · Includes straight legs', ' · 含直线') : L(' · Straight', ' · 直线'))
-    : L(' · Path', ' · 寻路');
+  const distance = partial && !run ? L('Distance unknown', '距离未知') :
+    (partial ? L('Known distance ≈ ', '已知跑距约 ') : L('Run ≈ ', '跑距约 ')) + run;
+  const waiting = trip.wait ? L(' · Loading ≈ ', ' · 过区约 ') + trip.wait + L('s', ' 秒') : '';
   const loc = (zone, p) => ' <span class="loc">' + coordinates(zone, p) + '</span>';
   function length(leg) {
-    if (leg.method === 'unknown') return L('Unknown', '距离未知');
+    if (leg.method === 'unknown') return L('Distance unknown', '距离未知');
     if (leg.method === 'same') return L('Same spot', '原地');
     const pads = (leg.steps || []).map(({ exit, entry, walk }) =>
       '<br>' + L('Walk ', '跑 ') + walk + L(' to pad ', ' 到传送台 ') + exit.join(', ') +
       ' → ≈ ' + entry.join(', ')).join('');
     const tail = pads ? '<br>' + L('Walk ', '再跑 ') +
       (leg.run - leg.steps.reduce((sum, s) => sum + s.walk, 0)) : '';
-    return (leg.method === 'path' ? L('Path', '寻路') : L('Straight', '直线')) + ' ≈ ' + leg.run + pads + tail;
+    return (leg.method === 'path' ? L('Travel ≈ ', '约走 ') : L('Straight line ≈ ', '直线约 ')) +
+      leg.run + pads + tail;
   }
   const zone = ZONES[target.z];
   const pins = stopsAt(target);
   const start = port?.point || (from && departure(from));
   return (
     '<details class="trip"><summary>' + source + chain +
-    (target !== t ? ' → ' + target.id : '') + ' · ' + distance + basis + '</summary>' +
+    (target !== t ? ' → ' + target.id : '') + ' · ' + distance + waiting + '</summary>' +
     (start ? '<p>' + (port ? L('Land in ', '落点 ') : L('Start in ', '起点 ')) +
       E(port?.zone || ZONES[from.z]) + loc(port?.zone || ZONES[from.z], start) + '</p>' : '') +
     gates.map((g, i) => '<p>' + length(legs[i]) + ' · ' + E(g.from) + loc(g.from, g.exit) +
@@ -474,10 +475,13 @@ function travelHint(t) {
       (g.entry ? ' ≈' + loc(g.to, g.entry) : L(' (arrival unknown)', '（落点未知）')) + '</p>').join('') +
     legs.slice(gates.length).map((leg, i) => '<p>' + length(leg) + ' · ' + E(zone) + ' → ' +
       target.id + (pins[i] ? loc(zone, pins[i]) : L(' (no fixed pin)', '（无定点）')) + '</p>').join('') +
-    '<small>' + L(
-      'Paths use static terrain. Straight lines fill gaps. Entries and heights marked ≈ are approximate. Check doors and keys.',
-      '寻路按静态地形估算，无法可靠寻路时用平面直线。≈ 标注的落点和高度为估计值，请核对门锁和钥匙。',
-    ) + '</small></details>'
+    (trip.wait ? '<small>' + L(
+      trip.loads + (trip.loads === 1 ? ' zone change' : ' zone changes') + ' at about ' + loadSeconds + 's each',
+      '过区 ' + trip.loads + ' 次，每次约 ' + loadSeconds + ' 秒',
+    ) + '</small>' : '') +
+    (legs.some(l => l.method === 'direct') ? '<p><small>' +
+      L('Straight lines may underestimate detours.', '标为直线的路段可能需要绕行。') + '</small></p>' : '') +
+    '</details>'
   );
 }
 function card(t) {

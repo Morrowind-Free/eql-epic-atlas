@@ -9,9 +9,11 @@ const data = ['quests', 'distances', 'travel', 'planner']
 const {
   QUESTS, ZONES, PORTS, WALK_ROUTES, exitsByZone, localPads, byId, measure, journey,
   stopsAt, departure, preferredEntrance, plan, buildRoute, routeTrips, codes, floorEstimate,
+  mountSpeed, loadSeconds, setLoadSeconds,
 } = vm.runInNewContext(data + `
   ({QUESTS,ZONES,PORTS,WALK_ROUTES,exitsByZone,localPads,byId,measure,journey,
-    stopsAt,departure,preferredEntrance,plan,buildRoute,routeTrips,codes,floorEstimate})`);
+    stopsAt,departure,preferredEntrance,plan,buildRoute,routeTrips,codes,floorEstimate,
+    mountSpeed,loadSeconds,setLoadSeconds})`);
 
 let nPaths = 0, nPoints = 0;
 const gates = [...exitsByZone.values()].flat();
@@ -47,17 +49,17 @@ for (const [zone, keys] of points) {
     }
   }
 }
-assert(nPaths > 1800);
+assert(nPaths >= 3400);
 assert.equal(floorEstimate('South Karana', [2330, -2340]), -64);
 assert.equal(floorEstimate('Timorous Deep', [-11530, -3728]), undefined);
-assert.equal(measure('Timorous Deep', [6015, 3483, 1], [-6324, 2832, 5]).method, 'direct');
+assert.equal(measure('Timorous Deep', [6015, 3483, 1], [-6324, 2832, 5]).method, 'path');
 assert.equal(measure('Unknown', [3, 4], [0, 0]).run, 5);
 assert.equal(measure('Unknown', undefined, [0, 0]).method, 'unknown');
 
 const states = [...PORTS.map(p => ({ ...p, cost: 0 })),
   ...gates.filter(g => g.entry).map(g => ({ zone: g.to, point: g.entry, gate: g, cost: Infinity }))];
 const edges = states.flatMap(a => states.filter(b => b.gate?.from === a.zone)
-  .map(b => ({ a, b, d: measure(a.zone, a.point, b.gate.exit).run })));
+  .map(b => ({ a, b, d: measure(a.zone, a.point, b.gate.exit).run + mountSpeed * loadSeconds })));
 for (let pass = 0; pass < states.length; pass++) {
   let changed = false;
   for (const { a, b, d } of edges) {
@@ -72,12 +74,13 @@ for (const t of QUESTS) {
   const available = states.filter(s => s.zone === zone && (!entry || s.gate?.line === entry));
   const min = Math.min(...available.map(s => s.cost + measure(zone, s.point, t.p[0]).run));
   const trip = journey(null, t);
-  assert.equal(trip.legs.slice(0, trip.gates.length + 1).reduce((n, l) => n + l.run, 0), min, t.id);
+  assert.equal(trip.legs.slice(0, trip.gates.length + 1).reduce((n, l) => n + l.run, 0) +
+    trip.gates.length * mountSpeed * loadSeconds, min, t.id);
 }
 const trips = [...routeTrips(plan(codes, new Set()), null).values()];
 for (const grouped of [true, false]) {
   const candidate = buildRoute(codes, new Set(), '', grouped);
-  const total = list => list.reduce((sum, t) => sum + t.run, 0);
+  const total = list => list.reduce((sum, t) => sum + t.cost, 0);
   assert(total(trips) <= total([...routeTrips(candidate, null).values()]));
 }
 let path = 0, direct = 0;
@@ -98,11 +101,19 @@ for (const trip of trips) {
     p = g ? g.entry : dest;
     if (g) z = g.to;
   }
-  assert.equal(run, trip.cost);
+  const portLoad = trip.port && trip.from && ZONES[trip.from.z] !== trip.port.zone ? 1 : 0;
+  assert.equal(trip.loads, trip.gates.length + portLoad);
+  assert.equal(trip.wait, trip.loads * loadSeconds);
+  assert.equal(run + trip.wait * mountSpeed, trip.cost);
   assert.equal(run, trip.run);
   assert.equal(trip.partial, trip.legs.some(l => l.method === 'unknown'));
 }
 const temple = journey(null, byId.C4);
+assert(direct <= 145);
+assert.equal(measure('Kedge Keep', [259, -287, 63], [152, -402, -73]).method, 'path');
+assert.equal(measure('Plane of Sky', [1419, 839, -671], [454, 1171]).steps.length, 1);
+assert.equal(measure('Plane of Sky', [454, 1171], [1419, 839, -671]).method, 'direct');
+assert.equal(temple.wait, 39);
 assert.deepEqual(Array.from(temple.legs, l => l.method), ['path', 'path']);
 assert(temple.legs[1].run > 300 && temple.legs[1].run < 450);
 const guild = journey(null, byId.E16);
@@ -114,8 +125,25 @@ assert.equal(north.port, undefined);
 assert.equal(north.gates.length, 1);
 assert(north.gates[0].npc);
 assert.deepEqual([...north.gates[0].exit], [5853, 3631, -1]);
-assert(north.run < 2500);
+assert(north.run < 3500);
 assert.equal(measure('Erudin', [-1549, -184, -49], [107, -354, 22]).steps.length, 2);
 assert.equal(journey(null, byId.PAL1).legs.at(-1).method, 'path');
 assert.deepEqual(departure(byId.BST5), byId.BST5.p[0]);
+assert.equal(mountSpeed, 75);
+assert.equal(loadSeconds, 39);
+assert.equal(journey(byId.W15, byId.C11).wait, 0);
+const withLoads = QUESTS.map(t => journey(null, t));
+setLoadSeconds(0);
+const without = QUESTS.map(t => journey(null, t));
+assert(without.some((t, i) => t.loads > withLoads[i].loads));
+for (const [i, t] of without.entries()) {
+  assert.equal(t.cost, t.run);
+  assert(t.run <= withLoads[i].run);
+  assert(t.run + t.loads * 75 * 39 >= withLoads[i].cost);
+}
+setLoadSeconds(12);
+for (const invalid of [-1, 0.5, 301, '0', NaN]) setLoadSeconds(invalid);
+assert.equal(journey(null, byId.E16).wait, 24);
+setLoadSeconds(39);
+assert.deepEqual(QUESTS.map(t => journey(null, t)), withLoads);
 console.log({ zones: points.size, nPoints, nPaths, path, direct });

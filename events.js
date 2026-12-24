@@ -58,6 +58,19 @@ document.addEventListener('click', (event) => {
   switch (a) {
     case 'help':
       return guide();
+    case 'loadTime':
+      return loadTimeDialog();
+    case 'loadDefault':
+      $('#loadSeconds').value = defaultLoadSeconds;
+      return;
+    case 'loadApply': {
+      const input = $('#loadSeconds');
+      if (!input.reportValidity()) return;
+      setLoadSeconds(input.valueAsNumber);
+      focus = '';
+      limit = 30;
+      break;
+    }
     case 'tour': {
       const rows = visibleStops.map((g) => {
         const ts = g.batch;

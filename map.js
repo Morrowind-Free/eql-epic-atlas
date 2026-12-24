@@ -82,7 +82,7 @@ function access(z) {
   const to = ZONES[z];
   return (
     '<details><summary>' +
-    L('Routes without WIZ or DRU', '不用 WIZ / DRU 的路线') +
+    L('Routes without wizard or druid ports', '不靠巫师或德鲁伊传送怎么走') +
     '</summary><select id="from" style="max-width:100%;margin-top:8px">' +
     option('', L('All nearby entrances', '所有相邻入口'), !origin) +
     Object.keys(GATES)
@@ -157,7 +157,7 @@ function panel() {
     '</small></div>' +
     (ports.length
       ? '<div class="points">' + ports.map((port) =>
-          act('port:' + PORTS.indexOf(port), port.kind + L(' port ', ' 落点 ') + port.point.join(', '), 'loc'),
+          act('port:' + PORTS.indexOf(port), portName(port) + L(' port ', '落点 ') + port.point.join(', '), 'loc'),
         ).join('') + '</div>'
       : '') +
     access(z) +

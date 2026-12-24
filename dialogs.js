@@ -71,6 +71,22 @@ function openClass(c) {
       '</div>',
   );
 }
+function loadTimeDialog() {
+  dialog(
+    L('Zone loading time', '过区等待时间'),
+    '<p>' + L(
+      'How long does it usually take to enter a new zone? This also applies to ports between zones.',
+      '从开始读图到进入下一区域，通常要等多久？跨区传送也会计入这段等待。',
+    ) + '</p><label>' + L('Seconds per zone change', '每次过区等待（秒）') +
+    '<input id="loadSeconds" type="number" required min="0" max="300" step="1" value="' +
+    loadSeconds + '"></label><p>' + L(
+      'Routes account for riding and loading time. Set this to 0 to compare distance alone. Your progress is kept.',
+      '规划时会比较骑马赶路和过区等待的总时间。填 0 就只比较跑距。重排会保留已完成的任务。',
+    ) + '</p><div class="row">' +
+    act('loadDefault', L('Use default (' + defaultLoadSeconds + 's)', '恢复默认值（' + defaultLoadSeconds + ' 秒）'), 'text') +
+    act('loadApply', L('Save and replan', '保存并重排'), 'primary') + '</div>',
+  );
+}
 function guide() {
   dialog(
     L('Field guide', '使用指南'),
@@ -88,8 +104,8 @@ function guide() {
       ) +
       '</p><p>' +
       L(
-        'Expand a travel line for each walk, zone line and translocator. Only running distance counts. WIZ and DRU ports and NPC transfers add zero distance. Path estimates use static terrain, with straight lines for uncertain paths. Known legs omit missing coordinates. Check keys, raid access and lockouts in game.',
-        '展开路线提示，逐段查看跑距、区线和传送人。只计算跑距，WIZ、DRU 和传送人传送本身均计零。优先按静态地形寻路，不可靠的路段按平面直线估算。“已知路段”不含缺坐标的部分。钥匙、团本入口与锁定请在游戏内确认。',
+        'Expand a route to see exits and translocators. Select Zoning to adjust loading time. Distances follow the terrain where possible. Straight lines may miss detours. Missing positions are left out.',
+        '展开路线可查看沿途出口和传送人。点击“过区”可修改每次读图要等多久。跑距尽量沿地形估算，标为直线的路段可能需要绕行。没有坐标的部分不计入跑距。',
       ) +
       '</p><p>' +
       L(

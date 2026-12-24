@@ -124,14 +124,14 @@ function routeTrips(stops, from) {
 
 // A locally short first walk can force several long return visits. Try a
 // nearest-first seed and a grouped seed, then compare the actual itineraries
-// using only their total run, including all mandatory walks within steps.
+// including mandatory walks within steps and the wait at each zone change.
 function plan(selected, marks, start = '') {
   const nearest = buildRoute(selected, marks, start, false);
   if (nearest.length < 2) return nearest;
   const grouped = buildRoute(selected, marks, start, true);
   const total = stops => {
     let sum = 0;
-    for (const trip of routeTrips(stops, startAt(start)).values()) sum += trip.run;
+    for (const trip of routeTrips(stops, startAt(start)).values()) sum += trip.cost;
     return sum;
   };
   return total(grouped) < total(nearest) ? grouped : nearest;

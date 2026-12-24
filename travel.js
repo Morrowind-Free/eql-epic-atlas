@@ -1608,6 +1608,20 @@ for (const [to, gates] of Object.entries(GATES)) {
 // In-zone pads bridge otherwise disconnected floors. Paired from the EQL
 // and bundled Brewall markers. The guild exit does not reverse its entrance.
 const localPads = {
+  // Zone map "Portal to" and "From" pairs. Keep key requirements in the
+  // Sky guide and distinguish the pad above the quest room from its return.
+  'Plane of Sky': [
+    [[1612, 533, -695], [1312, 618, -771]],
+    [[1471, 646, -771], [1471, 646, -666]],
+    [[1419, 839, -671], [516, 1108, -15]],
+    [[1360, 370, -686], [-103, -434, -364]],
+    [[454, 1171], [-103, -434, -364]],
+    [[-460, -580], [563, 320, -59]],
+    [[189, 231], [1196, -787, 126]],
+    [[493, -344], [-855, 1111, 419]],
+    [[-189, 725, 410], [-775, 408, 765]],
+    [[-1208, 429, 765], [-906, -388, 1007]],
+  ],
   Erudin: [
     [[-1405, -254, -44], [-1399, -310, 37]],
     [[-1399, -310, 37], [-1405, -254, -44]],
@@ -1665,20 +1679,32 @@ function pathViaPads(data, zone, a, b) {
 }
 function measure(zone, a, b) {
   if (!a || !b) return { method: 'unknown', run: 0 };
+  if (a[0] === b[0] && a[1] === b[1] &&
+      (a[2] ?? floorEstimate(zone, a)) === (b[2] ?? floorEstimate(zone, b)))
+    return { method: 'same', run: 0 };
   const key = zone + '/' + a.join() + '/' + b.join();
   if (legCache.has(key)) return legCache.get(key);
   const data = walkIndex.get(zone);
   const i = data?.index.get(a.join()), j = data?.index.get(b.join());
   const path = data?.distances[i * data.points.length + j];
-  const direct = Math.round(Math.hypot(a[0] - b[0], a[1] - b[1]));
+  const direct = Math.round(Math.hypot(a[0] - b[0], a[1] - b[1])) ||
+    Math.abs((a[2] ?? floorEstimate(zone, a)) - (b[2] ?? floorEstimate(zone, b)));
   const via = data && localPads[zone] && pathViaPads(data, zone, a, b);
   const leg = via || (path ? { method: 'path', run: path } :
-    { method: direct || a[2] !== b[2] ? 'direct' : 'same', run: direct });
+    { method: Number.isFinite(direct) ? 'direct' : 'unknown', run: direct || 0 });
   legCache.set(key, leg);
   return leg;
 }
-// Each arrival has its own remaining walk. A transfer has zero length,
-// including at a translocator. Only the walks on either side count.
+// Seconds per actual zone change, converted to equivalent running distance
+// for comparisons only. Remain in the same zone and no loading is charged.
+const mountSpeed = 75, defaultLoadSeconds = 39;
+let loadSeconds = defaultLoadSeconds;
+const walks = new Map(), journeys = new Map(), portRoutes = new Map();
+function setLoadSeconds(value) {
+  if (!Number.isInteger(value) || value < 0 || value > 300 || value === loadSeconds) return;
+  loadSeconds = value;
+  for (const cache of [walks, journeys, portRoutes]) cache.clear();
+}
 function arrivals(sources, baseline = new Map()) {
   const best = new Map(), byZone = new Map(), queue = [...sources];
   while (queue.length) {
@@ -1691,7 +1717,7 @@ function arrivals(sources, baseline = new Map()) {
     if (!here.point && here.gate) continue;
     for (const gate of exitsByZone.get(here.zone)) {
       const leg = measure(here.zone, here.point, gate.exit);
-      const cost = here.cost + leg.run;
+      const cost = here.cost + leg.run + loadSeconds * mountSpeed;
       if (cost >= best.get(gate)?.cost || cost >= baseline.get(gate)?.cost) continue;
       const next = {
         zone: gate.to, point: gate.entry, gate, cost, previous: here, leg,
@@ -1703,10 +1729,17 @@ function arrivals(sources, baseline = new Map()) {
   }
   return { best, byZone };
 }
-// A free port discards all previous travel, so compute that alternative
-// just once. A walk from the last objective need only beat these labels.
-const byPort = arrivals(PORTS.map((port) => ({ ...port, port, cost: 0 })));
-const walks = new Map(), journeys = new Map();
+// Auto start means already at the ring. From a known location, a port
+// to another zone also involves a load. Ports within this zone are free.
+function portArrivals(zone) {
+  if (!portRoutes.has(zone)) {
+    portRoutes.set(zone, arrivals(PORTS.map(port => {
+      const portLoad = !!zone && zone !== port.zone;
+      return { ...port, port, cost: portLoad ? loadSeconds * mountSpeed : 0, portLoad };
+    })));
+  }
+  return portRoutes.get(zone);
+}
 // Include explicit walks and returns. Do not visit every patrol marker
 // or alternative camp. Indices below are zero-based.
 const endAtLast = new Set('S2 S5 S8 E6 C3 D1 E15 C8 C14 S12 E20 E21 E27 S17 PAL1 PAL23'.split(' '));
@@ -1737,7 +1770,8 @@ function bestTrip(paths, to) {
   }
   if (!best) return null;
   const gates = [], legs = [best.leg];
-  for (let p = best.path; p.gate; p = p.previous) {
+  let p = best.path;
+  for (; p.gate; p = p.previous) {
     gates.unshift(p.gate);
     legs.unshift(p.leg);
   }
@@ -1749,13 +1783,17 @@ function bestTrip(paths, to) {
     legs.push(leg);
     best.cost += leg.run;
   }
-  return { port: best.path.port, gates, legs, cost: best.cost, run: best.cost, partial: !!best.partial };
+  const loads = gates.length + (p.portLoad ? 1 : 0);
+  const run = legs.reduce((sum, l) => sum + l.run, 0);
+  return { port: best.path.port, gates, legs, cost: best.cost, run, loads,
+    wait: loads * loadSeconds, partial: !!best.partial || legs.some(l => l.method === 'unknown') };
 }
 function journey(from, to) {
   const origin = from?.id || from?.z || '';
   if (!journeys.has(origin)) journeys.set(origin, new Map());
   const row = journeys.get(origin);
   if (row.has(to)) return row.get(to);
+  const byPort = portArrivals(from && ZONES[from.z]);
   if (from) {
     if (!walks.has(origin)) {
       const point = departure(from);

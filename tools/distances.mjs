@@ -73,11 +73,22 @@ if (isMainThread) {
     rows.join(',\n') + '\n};\n');
 } else {
   const { compute } = await import('./walk.mjs');
+  const { supplement } = await import('./field.mjs');
   parentPort.on('message', job => {
     if (!job) return parentPort.close();
     const { zone, id, points } = job;
     if (!id) throw Error('Missing local zone code for ' + zone);
-    const result = compute(join(workerData, id + '.s3d'), points, floors[id]);
+    const file = join(workerData, id + '.s3d');
+    let result = compute(file, points, floors[id]);
+    if (result.distances.some((d, i) => !d && i % (points.length + 1) !== 0))
+      result = compute(file, points, floors[id], result);
+    supplement(file, result);
+    // Identical physical pins sometimes appear with and without a written
+    // height. Do not count the round trip to the nearest cell centre.
+    points.forEach(([y, x, z], i) => points.forEach(([by, bx, bz], j) => {
+      if (y === by && x === bx && (z ?? result.heights[i]) === (bz ?? result.heights[j]))
+        result.distances[i * points.length + j] = 0;
+    }));
     parentPort.postMessage({ zone, result });
   });
 }

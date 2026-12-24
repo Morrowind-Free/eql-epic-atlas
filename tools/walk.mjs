@@ -7,13 +7,15 @@ await init();
 
 // WLD uses the first /loc component along its first horizontal axis.
 // Recast's vertical axis is Y. Never measure a gap between two zones.
-function project(query, [y, x, z], bottom) {
+function project(query, [y, x, z], bottom, retry = false) {
   const point = { x: y, y: z ?? 0, z: x };
   if (z != null) {
-    const n = query.findNearestPoly(point, { halfExtents: { x: 15, y: 15, z: 15 } });
+    const radius = retry ? 20 : 15;
+    const n = query.findNearestPoly(point, { halfExtents: { x: radius, y: 15, z: radius } });
     if (!n.success || !n.nearestRef) return;
     const v = n.nearestPoint;
-    if (Math.hypot(v.x - y, v.y - z, v.z - x) <= 15 && v.y - z <= 6 && v.y > bottom) return n;
+    if (Math.hypot(v.x - y, v.y - z, v.z - x) <= radius && v.y - z <= 6 &&
+        z - v.y <= 15 && v.y > bottom) return n;
     return;
   }
   // With no Z, collect *all* floors nearby. Guessing a floor in a stacked
@@ -62,7 +64,7 @@ function distance(q, a, b, first, last, bottom) {
   }
 }
 
-export function compute(file, points, floors = []) {
+export function compute(file, points, floors = [], prior = null) {
   const zone = basename(file, '.s3d');
   const { vertices, indices } = geometry(file);
   let radius = 0, min = Infinity;
@@ -84,15 +86,23 @@ export function compute(file, points, floors = []) {
   const water = ['oot', 'timorous', 'cauldron', 'lakerathe', 'lakeofillomen', 'erudsxing'].includes(zone);
   const bottom = zone === 'kedge' ? Infinity : water ? -8 :
     area > radius * radius * 0.2 ? min + 7 : -Infinity;
-  const cs = Math.max(0.5, Math.ceil(radius / 240) / 10);
+  const cs = prior ? Math.max(0.75, Math.min(3, Math.ceil(radius / 220) / 10)) :
+    Math.max(0.5, Math.ceil(radius / 240) / 10);
   // Coarser outdoor cells need additional vertical clearance per step
   // to avoid breaking continuous slopes into separate islands.
   const outdoor = cs >= 1.5;
+  // A second raster catches thresholds and narrow ramps lost to cell
+  // rounding. Use a 4.5 unit step for jumpable lips, never bridge gaps
+  // between disjoint polygons or splice incomplete paths together.
   const mesh = generateTiledNavMesh(vertices, indices, {
     cs, ch: outdoor ? 0.75 : 0.5, tileSize: 192, walkableHeight: outdoor ? 7 : 10,
     walkableRadius: 1, walkableClimb: outdoor ? 5 : 6, walkableSlopeAngle: 50,
     minRegionArea: 3, mergeRegionArea: 8,
     maxEdgeLen: 32, maxSimplificationError: 1.1, detailSampleDist: 6, detailSampleMaxError: 1,
+    ...(prior && {
+      ch: 0.5, walkableHeight: 11, walkableClimb: 9, walkableSlopeAngle: 60,
+      walkableRadius: cs >= 1.5 ? 0 : 1, tileSize: 224, maxSimplificationError: 0.9,
+    }),
   });
   if (!mesh.success) throw Error(file + ' ' + mesh.error);
   const q = new NavMeshQuery(mesh.navMesh, { maxNodes: 32000 });
@@ -105,12 +115,14 @@ export function compute(file, points, floors = []) {
         const floor = project(q, p.slice(0, 2), bottom);
         return floor && Math.abs(floor.nearestPoint.y) <= 3 ? floor : undefined;
       }
-      return project(q, hints[i] || p, bottom);
+      const h = prior?.heights[i];
+      return project(q, h != null ? [...p, h] : hints[i] || p, bottom, !!prior);
     });
-    const heights = snaps.map((n, i) => hints[i] ? hints[i][2] :
-      n && points[i].length === 2 ? Math.round(n.nearestPoint.y) : null);
+    const heights = snaps.map((n, i) => prior?.heights[i] ?? (hints[i] ? hints[i][2] :
+      n && points[i].length === 2 ? Math.round(n.nearestPoint.y) : null));
     const distances = points.flatMap((a, i) =>
-      points.map((b, j) => distance(q, a, b, snaps[i], snaps[j], bottom)));
+      points.map((b, j) => prior?.distances[i * points.length + j] ||
+        distance(q, a, b, snaps[i], snaps[j], bottom)));
     return { points, heights, distances };
   } finally {
     q.destroy();

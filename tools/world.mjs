@@ -26,13 +26,35 @@ function* worlds(archive) {
 
 export function geometry(file) {
   const vertices = [], indices = [];
+  let tree;
+  const regions = new Map();
   for (const w of worlds(readFileSync(file))) {
     const uvSize = w.readUInt32LE(4) === 0x1000c800 ? 8 : 4;
     let next = 28 + w.readUInt32LE(20);
     for (let i = 0; i < w.readUInt32LE(8); i++) {
       const f = next;
       next += 8 + w.readUInt32LE(f);
-      if (w.readUInt32LE(f + 4) !== 0x36) continue;
+      const type = w.readUInt32LE(f + 4);
+      if (type === 0x21 && (!tree || tree.length < next - f - 12)) {
+        const start = f + 8 + (next - f - 8) % 28;
+        tree = w.subarray(start, next);
+      }
+      if (type === 0x29) {
+        const count = w.readUInt32LE(f + 16), end = f + 20 + 4 * count;
+        if (end + 4 <= next) {
+          const size = w.readUInt32LE(end), ref = w.readInt32LE(f + 8);
+          // WLD region prefixes WT, LA, and explicit teleport volumes.
+          const at = size ? end + 4 : 28 - ref;
+          if (!size && ref >= 0) continue;
+          const mask = [0x95, 0x3a, 0xc5, 0x2a, 0x95, 0x7a, 0x95, 0x6a];
+          const tag = Array.from({ length: 5 }, (_, i) =>
+            String.fromCharCode(mask[(i + (size ? 0 : -ref)) & 7] ^ w[at + i])).join('');
+          const kind = /^(DR|LA|WT)NTP/.test(tag) ? 'exit' : /^WT(N__|_)/.test(tag) ? 'water' :
+            /^LA(N__|_)/.test(tag) ? 'lava' : '';
+          if (kind) for (let j = f + 20; j < end; j += 4) regions.set(w.readUInt32LE(j), kind);
+        }
+      }
+      if (type !== 0x36) continue;
       const base = f + 12;
       const x = w.readFloatLE(base + 20), y = w.readFloatLE(base + 24), z = w.readFloatLE(base + 28);
       const count = n => w.readUInt16LE(base + 72 + 2 * n);
@@ -56,5 +78,16 @@ export function geometry(file) {
     }
   }
   if (!indices.length) throw Error('Missing static geometry for ' + file);
-  return { vertices, indices };
+  function region(y, x, z) {
+    if (!tree || !regions.size) return;
+    let at = 0;
+    for (let depth = 0; depth < 256 && at >= 0 && at < tree.length; depth++) {
+      const leaf = tree.readInt32LE(at + 16);
+      if (leaf) return regions.get(leaf - 1);
+      const side = tree.readFloatLE(at) * y + tree.readFloatLE(at + 4) * x +
+        tree.readFloatLE(at + 8) * z + tree.readFloatLE(at + 12);
+      at = (tree.readInt32LE(at + (side >= 0 ? 20 : 24)) - 1) * 28;
+    }
+  }
+  return { vertices, indices, region };
 }

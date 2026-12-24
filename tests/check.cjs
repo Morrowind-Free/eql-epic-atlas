@@ -309,12 +309,12 @@ for (const t of QUESTS) {
   assert(trip.port && Number.isFinite(trip.run) && trip.run >= 0, t.id);
   assert.equal(trip.gates.at(-1)?.to ?? trip.port.zone, ZONES[t.z]);
 }
-// No inter-zone penalty for porting, even out of one-way planes.
+// A port out of a one-way plane incurs exactly one load.
 // Two pins on the same map can be closer to different rings.
 const sky = journey(byId.W7, byId.C11);
 assert.equal(sky.port.kind, 'WIZ');
 assert.equal(sky.gates.length, 0);
-assert.equal(sky.cost, sky.run);
+assert.equal(sky.cost, sky.run + 39 * 75);
 assert(sky.run >= 130 && sky.run < 180);
 assert.equal(sky.legs[0].method, 'path');
 assert.equal(journey(null, byId.W15).port.kind, 'DRU');
@@ -331,17 +331,18 @@ assert.equal(mist.legs.at(-1).method, 'direct');
 assert.equal(mist.legs.at(-1).run, Math.round(Math.hypot(144, 1049)));
 assert(mist.legs[0].run >= Math.round(Math.hypot(1560, 5417)));
 const fear = journey(null, byId.W7);
-assert.equal(fear.port.zone, 'Temple of Cazic-Thule');
-assert.deepEqual(Array.from(fear.gates, (g) => g.to), ['The Feerrott', 'Plane of Fear']);
+assert.equal(fear.port.zone, 'The Feerrott');
+assert.deepEqual(Array.from(fear.gates, (g) => g.to), ['Plane of Fear']);
 assert(!journey(byId.W7, byId.W6).gates.some((g) => g.from === 'Plane of Fear'));
 assert.equal(journey(null, byId.DRU10).partial, true);
 assert.deepEqual([...journey(null, byId.W1).gates.at(-1).entry], [459, -9000, 14]);
 assert.equal(journey(byId.PAL16, byId.Q4).port, undefined);
-assert(journey(byId.W1, byId.Q4).run < 5200);
-// Compare distance in the same model. More transfers may shorten the run.
+assert.equal(journey(byId.W1, byId.Q4).loads, 2);
+// Compare travel costs, with the extra loads accounted for in both plans.
 const legs = [...routeTrips(route, null).values()];
-assert(legs.reduce((n, l) => n + l.run, 0) <= 364432);
-assert(legs.reduce((n, l) => n + l.run, 0) < legs.reduce((n, l) => n + journey(null, l.target).run, 0));
+assert(legs.reduce((n, l) => n + l.cost, 0) <= 687753);
+assert(legs.reduce((n, l) => n + l.cost, 0) < legs.reduce((n, l) =>
+  n + journey(null, l.target).cost + (l.from ? 39 * 75 : 0), 0));
 change('status', 'ready');
 checkNumbers();
 change('zone', 'permafrost');
@@ -382,7 +383,7 @@ function resetTo(selected, marks = []) {
 resetTo(['CLR'], QUESTS.filter((t) => t.c === 'CLR' && t.id !== 'C4').map((t) => t.id));
 for (const zh of [true, false]) {
   vm.runInContext(`zh = ${zh}; render()`, context);
-  assert.match(list.innerHTML, /DRU .*?Lavastorm Mountains → Temple of Solusek Ro/);
+  assert.match(list.innerHTML, /(?:DRU port|德鲁伊传送) · Lavastorm Mountains → Temple of Solusek Ro/);
   assert.match(list.innerHTML, /1339, 328, 145/);
   assert.doesNotMatch(list.innerHTML, /Nektulos/);
   assert.match(list.innerHTML, /09:00–21:00/);
@@ -408,7 +409,7 @@ assert.equal(nec[1], 'NEC13');
 click('mark:NEC1');
 assert.deepEqual(remaining(), nec.slice(1));
 assert.equal(JSON.parse(saved).itinerary.anchor, 'NEC1');
-assert(list.innerHTML.includes('NEC1 → Plane of Sky'));
+assert(list.innerHTML.includes('East Freeport → Plane of Sky'));
 const reloaded = vm.createContext({
   document: { ...context.document, addEventListener() {} }, navigator: context.navigator, localStorage: context.localStorage,
   panel() {}, modal: context.modal, setTimeout() {}, clearTimeout() {},
@@ -440,4 +441,5 @@ for (const [i, id] of sequence.entries()) {
 }
 assert.equal(remaining().length, 0);
 require('./navigation.cjs');
+require('node:child_process').execFileSync(process.execPath, ['tests/field.mjs'], { stdio: 'inherit' });
 console.log('OK');

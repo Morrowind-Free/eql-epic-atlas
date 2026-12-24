@@ -496,6 +496,7 @@ small,
 }
 #toolbar {
   padding: 0 0 4px;
+  container-type: inline-size;
 }
 #toolbar .row {
   gap: 6px;
@@ -538,6 +539,31 @@ input {
 }
 input::placeholder {
   color: var(--muted);
+}
+.subrow {
+  flex-wrap: wrap;
+}
+@container (max-width: 470px) {
+  .subrow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    justify-items: start;
+    row-gap: 4px;
+  }
+  .subrow #start {
+    max-width: 100%;
+  }
+  .subrow :nth-child(even) {
+    justify-self: end;
+  }
+}
+#loadSeconds {
+  display: block;
+  width: 8em;
+  margin-top: 6px;
+  padding: 8px;
+  border: 1px solid var(--muted);
+  border-radius: 6px;
 }
 #start {
   background: var(--bg);
