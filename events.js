@@ -327,6 +327,8 @@ document.addEventListener('click', (event) => {
     }
     case 'zoom':
       return view?.zoom(id === '+' ? 1.45 : 1 / 1.45);
+    case 'retryMap':
+      return retryMap();
     case 'fit':
       return view?.fit();
     case 'point':

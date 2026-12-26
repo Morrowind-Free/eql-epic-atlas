@@ -10,6 +10,7 @@ const key = 'eql-epic-atlas-v1';
 
 async function run(browser) {
   const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 900 } });
+  context.setDefaultNavigationTimeout(90000);
   const errors = [];
   context.on('page', (p) => p.on('pageerror', (e) => errors.push(e.message)));
   context.on('response', (r) => { if (r.status() >= 400) errors.push(r.url() + ' ' + r.status()); });
@@ -137,6 +138,23 @@ async function run(browser) {
   await act('undo');
   assert.match(await page.innerText('#toast'), /Storage unavailable/);
   assert.deepEqual(await saved(), latest);
+  // Hold the large map bundle back while the rest of the guide is usable.
+  const delayed = await context.newPage();
+  let failMap;
+  const pending = new Promise(resolve => { failMap = resolve; });
+  await delayed.route('**/maps.js?*', async route => {
+    await pending;
+    await route.abort();
+  }, { times: 1 });
+  const loading = delayed.goto(url, { waitUntil: 'commit' });
+  await loading;
+  await delayed.locator('#atlas [role="status"]').waitFor();
+  await delayed.fill('#search', 'W1');
+  failMap();
+  await delayed.click('[data-act="retryMap"]');
+  await delayed.locator('#atlas canvas').waitFor({ timeout: 90000 });
+  assert.equal(await delayed.inputValue('#search'), 'W1');
+  await delayed.close();
   assert.deepEqual(errors, []);
   console.log('Browser OK', url);
 }

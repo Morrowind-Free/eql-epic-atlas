@@ -1,6 +1,23 @@
 'use strict';
 const cache = new Map();
 let view = null;
+let loadingMaps = true;
+function mapsSettled() {
+  loadingMaps = false;
+  panel();
+}
+function retryMap() {
+  if (loadingMaps || typeof MAPS !== 'undefined') return;
+  loadingMaps = true;
+  panel();
+  const script = document.createElement('script');
+  script.src = $('#map-data').src;
+  script.onload = script.onerror = () => {
+    script.remove();
+    mapsSettled();
+  };
+  document.head.append(script);
+}
 // Keep the instance trigger visible even if this visit starts inside the
 // plane. Its coordinates come from the same zone line used for navigation.
 const planeGate = (z) => GATES[ZONES[z]][0].slice(1).join(', ');
@@ -129,13 +146,17 @@ function panel() {
     '</h3></div>' +
     tip('expand', 'expand', L('Expand map', '放大地图')) +
     '</div>' +
-    '<div id="mapwrap"><canvas aria-label="' +
+    (!loaded
+      ? '<p role="status">' + (loadingMaps
+          ? L('Loading zone maps…', '正在加载区域地图…')
+          : L('Map data unavailable. ', '地图数据加载失败。') + act('retryMap', L('Retry', '重试'), 'text')) + '</p>'
+      : '<div id="mapwrap"><canvas aria-label="' +
     E(ZONES[z]) +
     '"></canvas><div class="north">N<img src="rose.svg" alt=""></div><div class="zoom">' +
     act('zoom:+', '+') +
     act('zoom:-', '−') +
     tip('fit', 'expand', L('Fit zone', '查看全区')) +
-    '</div><output>/loc Y, X, Z</output></div>' +
+    '</div><output>/loc Y, X, Z</output></div>') +
     '<div class="details"><div class="row">' +
     badge(t.c) +
     '<b>' +
@@ -355,6 +376,4 @@ function mountMap(t, peers) {
   fit();
 }
 window.addEventListener('resize', () => view?.fit());
-window.addEventListener('DOMContentLoaded', () => {
-  if (typeof MAPS !== 'undefined') panel();
-});
+window.addEventListener('DOMContentLoaded', mapsSettled);
