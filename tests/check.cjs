@@ -459,4 +459,39 @@ for (const [i, id] of sequence.entries()) {
 assert.equal(remaining().length, 0);
 require('./navigation.cjs');
 require('node:child_process').execFileSync(process.execPath, ['tests/field.mjs'], { stdio: 'inherit' });
-console.log('OK');
+
+async function checkTrackerDownload() {
+  const releases = 'https://github.com/Morrowind-Free/EQL_Tracker/releases/';
+  const fallback = releases + 'latest';
+  assert(fs.readFileSync('index.html', 'utf8').includes(`class="portable" href="${fallback}"`));
+  const downloads = [], portable = {
+    cloneNode: () => ({ href: fallback, click() { downloads.push(this.href); } }),
+  };
+  const page = {
+    $: (selector) => selector === '.portable' ? portable : null,
+    document: { addEventListener() {} }, replan() {}, render() {}, savedRoute: null, AbortSignal,
+  };
+  vm.runInNewContext(fs.readFileSync('events.js', 'utf8'), page);
+  const clickDownload = () => portable.onclick({ preventDefault() {} });
+  for (const version of ['v2.0', 'v2.1']) {
+    const name = `EQL_Tracker-${version}-win-x64.zip`;
+    const url = releases + `download/${version}/${name}`;
+    const zip = { name, browser_download_url: url, state: 'uploaded', size: 1024 };
+    const assets = [
+      { ...zip, name: name + '.sha256', browser_download_url: url + '.sha256' },
+      { ...zip, browser_download_url: 'https://example.org/' + name },
+      zip,
+    ];
+    page.fetch = async () => ({ ok: true, json: async () => ({ assets }) });
+    await Promise.all([clickDownload(), clickDownload()]);
+    assert.deepEqual(downloads.splice(0), [url]);
+  }
+  page.fetch = async () => ({ ok: true, json: async () => ({ assets: [] }) });
+  await clickDownload();
+  page.fetch = async () => ({ ok: false, status: 403 });
+  await clickDownload();
+  page.fetch = async () => { throw new Error('offline'); };
+  await clickDownload();
+  assert.deepEqual(downloads, [fallback, fallback, fallback]);
+}
+checkTrackerDownload().then(() => console.log('OK'));

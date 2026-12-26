@@ -263,6 +263,10 @@ html:lang(zh) .companion [lang="en"] {
   text-decoration: none;
   background: color-mix(in srgb, var(--teal) 86%, var(--fg));
 }
+.portable[aria-busy="true"] {
+  cursor: progress;
+  opacity: .75;
+}
 .portable small {
   display: block;
   font-size: 11px;

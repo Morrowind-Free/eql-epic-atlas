@@ -1,4 +1,31 @@
 'use strict';
+// Resolve the versioned ZIP on demand, even when the atlas has been open for days.
+$('.portable').onclick = async function (event) {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  if (this.ariaBusy === 'true') return;
+  this.ariaBusy = 'true';
+  const link = this.cloneNode(false);
+  try {
+    const response = await fetch('https://api.github.com/repos/Morrowind-Free/EQL_Tracker/releases/latest', {
+      cache: 'no-cache',
+      referrerPolicy: 'no-referrer',
+      signal: AbortSignal.timeout(5000),
+    });
+    if (response.ok) {
+      const { assets } = await response.json();
+      const zip = assets.find((asset) =>
+        asset.state === 'uploaded' && asset.size > 0 && /-win-x64\.zip$/i.test(asset.name) &&
+        asset.browser_download_url.startsWith('https://github.com/Morrowind-Free/EQL_Tracker/releases/download/'),
+      );
+      if (zip) link.href = zip.browser_download_url;
+    }
+  } catch {
+    // Keep the latest release page as the fallback if GitHub's API is unavailable.
+  }
+  this.ariaBusy = 'false';
+  link.click();
+};
 function download() {
   const a = document.createElement('a');
   a.download = 'epic-atlas.json';
