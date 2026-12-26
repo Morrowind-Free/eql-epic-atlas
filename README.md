@@ -63,6 +63,7 @@ December 2026 Kunark snapshot. Cross-checks use the [official epic overview](htt
 - `quests.js` contains stable IDs, class codes, ordered Y/X/Z pins, dependencies, outputs, extra supplies and both languages. Braces delimit copyable commands. Keep IDs stable for saved progress.
 - `planner.js` orders visits, validates saved routes and parses exports. `travel.js` calculates paths using directed zone connections and port coordinates. `maps.js` contains generalized contours and exits. Rebuild using `python tools/maps.py <maps-directory>` with Python 3.10+. Use the default map directory and review the generated exits.
 - Run `node tests/check.cjs` with Node 20+. To publish a fork, enable GitHub Pages from the root of the main branch.
+- For browser tests, run `npm ci --prefix tools`, `node tools/node_modules/playwright/cli.js install chromium` and `node tests/browser.cjs`. This tests the offline page in an isolated browser. Pass the published URL as the last argument to test a deployment.
 
 Corrections are welcome. Include a step ID, build date, zone, instance type, coordinates and reproducible conditions. Omit names, chat and raw exports.
 

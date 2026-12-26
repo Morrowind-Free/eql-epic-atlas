@@ -174,6 +174,20 @@ const aliases = parseGameFiles([
 ]);
 for (const name of ['shovel', 'broom', 'shard of skyiron']) assert.equal(aliases.stock.get(name), 1);
 assert.equal(aliases.stock.get('rebreather'), 2);
+const inventory = '\uFEFFLocation\tName\tID\tCount\r\n';
+const achievement = 'C\tMagician Epic 1.0';
+assert(data.recognized);
+assert(parseGameFiles([achievement, inventory]).recognized);
+for (const files of [[], [achievement, achievement], [inventory, inventory],
+  [inventory, 'unknown'], [achievement, '{"format":"epic-atlas/1"}']]) {
+  assert.equal(parseGameFiles(files).recognized, false);
+}
+const quantities = parseGameFiles([inventory + [
+  'Bank\tGnarled Staff +4  \t1\t2', 'Bank\tGnarled Staff\t2\t0',
+  'Bank\tGnarled Staff\t3\t-1', 'Bank\tGnarled Staff\t4\t2x',
+  'Bank\tGnarled Staff\t-1\t3', 'Bank\tGnarled Staff\t6\t1.5',
+].join('\r\n')]);
+assert.equal(quantities.stock.get('gnarled staff'), 2);
 assert(data.notes.has('book'));
 assert.equal([...data.achievements].join(), 'MAG');
 assert.throws(() => readBackup('{"format":"epic-atlas/1","selected":["MAG"],"marks":["BAD"]}'));
@@ -204,6 +218,7 @@ Object.assign(context, {
   clearTimeout() {},
 });
 for (const file of ['app', 'events']) vm.runInContext(fs.readFileSync(file + '.js', 'utf8'), context);
+assert.equal(vm.runInContext('title("WAR")', context), CLASSES.WAR[1]);
 const remaining = () => Array.from(vm.runInContext('seen', context), (t) => t.id);
 vm.runInContext(`{
   const before = { mode, filter, status };

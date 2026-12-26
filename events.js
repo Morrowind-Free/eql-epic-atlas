@@ -48,9 +48,25 @@ function resetView() {
   focus = '';
   limit = 30;
 }
+let mapOpener = null;
+function setMapExpanded(full) {
+  const atlas = $('#atlas');
+  atlas.classList.toggle('expanded', full);
+  document.body.classList.toggle('lock', full);
+  for (const el of document.querySelectorAll('header, #mast, .companion, #roster, #work')) el.inert = full;
+  const button = atlas.querySelector('[data-act="expand"]');
+  if (button) {
+    button.ariaExpanded = String(full);
+    button.ariaLabel = button.title = full ? L('Close map', '关闭地图') : L('Expand map', '放大地图');
+    button.innerHTML = glyph(full ? 'close' : 'expand');
+  }
+  atlas.scrollTop = 0;
+  view?.fit();
+  (full ? button : mapOpener)?.focus({ preventScroll: true });
+  if (!full) mapOpener = null;
+}
 function closeMap() {
-  $('#atlas').classList.remove('expanded');
-  document.body.classList.remove('lock');
+  if ($('#atlas').classList.contains('expanded')) setMapExpanded(false);
 }
 function toggleMark(id) {
   const t = byId[id.split('.')[0]];
@@ -304,9 +320,9 @@ document.addEventListener('click', (event) => {
       selectStep(id);
       if (window.innerWidth > 1050) return;
     case 'expand': {
-      const full = $('#atlas').classList.toggle('expanded');
-      document.body.classList.toggle('lock', full);
-      view?.fit();
+      const full = !$('#atlas').classList.contains('expanded');
+      if (full) mapOpener = btn;
+      setMapExpanded(full);
       return;
     }
     case 'zoom':
@@ -342,7 +358,9 @@ document.addEventListener('change', (e) => {
   else if (el.id === 'start') {
     start = el.value;
     replan();
+    const hadWarning = storageError || storageConflict;
     save();
+    if (hadWarning || storageError || storageConflict) frame();
   } else return;
   focus = '';
   limit = 30;
@@ -358,7 +376,7 @@ document.addEventListener('input', (e) => {
 });
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !modal.open) closeMap();
-  if (e.key === '/' && !modal.open && !/INPUT|SELECT/.test(e.target.tagName)) {
+  if (e.key === '/' && !modal.open && !mapOpener && !/INPUT|SELECT/.test(e.target.tagName)) {
     e.preventDefault();
     $('#search').focus();
   }

@@ -186,7 +186,6 @@ async function preview(files) {
       );
       return;
     }
-    if (raw.filter((r) => /^Location\tName\tID\tCount/i.test(r)).length > 1) throw Error();
     const { stock, achievements, notes, recognized } = parseGameFiles(raw);
     if (!recognized) throw Error();
     proposals = [];

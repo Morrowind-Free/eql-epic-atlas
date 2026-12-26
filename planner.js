@@ -13,10 +13,10 @@ const flags = new Set([
 ]);
 const normalize = (s) =>
   s
+    .trim()
     .replace(/[’`]/g, "'")
     .replace(/\s+\+\d+$/, '')
     .replace(/\s+/g, ' ')
-    .trim()
     .toLowerCase();
 const want = new Map();
 for (const t of QUESTS)
@@ -407,16 +407,20 @@ function parseGameFiles(texts) {
   const stock = new Map(),
     achievements = new Set(),
     notes = new Set();
-  let recognized = false;
+  const types = new Set();
   for (const raw of texts) {
     const lines = raw.replace(/^\uFEFF/, '').split(/\r?\n/);
-    const inventory = /^Location\tName\tID\tCount/i.test(lines[0]);
-    if (inventory) recognized = true;
+    const inventory = /^Location\tName\tID\tCount(?:\t|$)/i.test(lines[0]);
+    if (inventory) types.add('inventory');
     for (const line of lines) {
       const [loc, name, id, count] = line.split('\t');
       if (!name) continue;
       if (inventory) {
-        if (/^(Augmentation|Exaltation)/i.test(loc) || /\(Exaltation\)/i.test(name) || !Number(id)) continue;
+        if (/^(Augmentation|Exaltation)/i.test(loc) || /\(Exaltation\)/i.test(name)) continue;
+        // Older exports omit the count. An explicit zero or invalid count isn't a copy.
+        const qty = count?.trim() ? Number(count) : 1;
+        if (!Number.isSafeInteger(Number(id)) || Number(id) <= 0 ||
+            !Number.isSafeInteger(qty) || qty <= 0) continue;
         let item = normalize(name);
         if (item === 'skyiron shard') item = 'shard of skyiron';
         if (item === 'a shovel' || item === 'a broom') item = item.slice(2);
@@ -428,17 +432,19 @@ function parseGameFiles(texts) {
           notes.add('book');
           continue;
         }
-        if (want.has(item)) stock.set(item, (stock.get(item) || 0) + Math.max(1, parseInt(count) || 1));
+        if (want.has(item)) stock.set(item, (stock.get(item) || 0) + qty);
       } else {
         const label = normalize(name).replace('shadowknight', 'shadow knight');
         for (const c of codes)
           if (label === normalize(CLASSES[c][0]) + ' epic 1.0') {
-            recognized = true;
+            types.add('achievements');
             if (loc === 'C') achievements.add(c);
           }
       }
     }
   }
+  // Each file must contribute its own distinct export type.
+  const recognized = texts.length > 0 && types.size === texts.length;
   return { stock, achievements, notes, recognized };
 }
 function readBackup(raw) {

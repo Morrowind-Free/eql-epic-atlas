@@ -178,27 +178,43 @@ const backup = () => ({ format: 'epic-atlas/1', selected: [...selected], marks: 
 const itinerary = () => ({
   start, loadSeconds, anchor: anchor?.id, ids: route.flatMap((g) => g.batch.map((t) => t.id)),
 });
-let storageError = false;
+let storageError = false, storageConflict = false, lastSaved;
 try {
   const raw = localStorage.getItem(key);
+  lastSaved = raw;
   if (raw) {
     const o = JSON.parse(raw);
     ({ selected, marks } = readBackup(raw));
     if (typeof o.start === 'string' && Object.hasOwn(ZONES, o.start)) start = o.start;
     setLoadSeconds(o.loadSeconds);
     savedRoute = o.itinerary;
-    zh = o.zh;
-    light = o.light;
+    if (typeof o.zh === 'boolean') zh = o.zh;
+    if (typeof o.light === 'boolean') light = o.light;
   }
 } catch {
   storageError = true;
 }
+function storageWarning() {
+  return storageConflict
+    ? L('Progress changed in another tab. Changes here are unsaved. Export before reloading.',
+        '其他标签页更新了进度。本页更改未保存，请先导出备份，再刷新。')
+    : L('Storage unavailable. Export often.', '无法保存，请及时导出。');
+}
 function save() {
   try {
-    localStorage.setItem(key, JSON.stringify({ ...backup(), zh, light, start, loadSeconds, itinerary: itinerary() }));
+    // Even a theme change writes a full snapshot. Never replace a newer tab's work.
+    storageConflict = localStorage.getItem(key) !== lastSaved;
+    if (!storageConflict) {
+      const raw = JSON.stringify({ ...backup(), zh, light, start, loadSeconds, itinerary: itinerary() });
+      localStorage.setItem(key, raw);
+      lastSaved = raw;
+      storageError = false;
+      return;
+    }
   } catch {
     storageError = true;
   }
+  toast(storageWarning());
 }
 function toast(s) {
   $('#toast').textContent = s;
@@ -294,7 +310,7 @@ function frame() {
   document.documentElement.lang = zh ? 'zh-CN' : 'en';
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
   $('header').innerHTML =
-    '<div class="nav"><a class="logo" href="./"><img src="rose.svg" alt="">Epic Atlas</a><nav>' +
+    '<div class="nav"><a class="logo" href="index.html"><img src="rose.svg" alt="">Epic Atlas</a><nav>' +
     [
       ['route', 'route', 'Route', '路线'],
       ['class', 'map', 'By class', '分职攻略'],
@@ -387,8 +403,8 @@ function frame() {
         act('next', L('Next ready', '下一可做') + glyph('arrow', 15), 'text') +
         '</div>'
       : '') +
-    (storageError
-      ? '<p class="warn">' + L('Storage unavailable. Export often.', '无法保存，请及时导出。') + '</p>'
+    (storageError || storageConflict
+      ? '<p class="warn" role="alert">' + storageWarning() + '</p>'
       : '');
 }
 const auctionable = (s) => AH_ITEMS.has(normalize(s));

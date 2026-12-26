@@ -1,0 +1,147 @@
+// Standalone Chromium regression suite. Defaults to the offline file.
+// Pass the published Atlas URL to repeat the checks in an isolated browser.
+const assert = require('node:assert/strict');
+const { readFile } = require('node:fs/promises');
+const { pathToFileURL } = require('node:url');
+const { createRequire } = require('node:module');
+const { chromium } = createRequire(require.resolve('../tools/package.json'))('playwright');
+const url = process.argv[2] || pathToFileURL(require.resolve('../index.html')).href;
+const key = 'eql-epic-atlas-v1';
+
+async function run(browser) {
+  const context = await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 900 } });
+  const errors = [];
+  context.on('page', (p) => p.on('pageerror', (e) => errors.push(e.message)));
+  context.on('response', (r) => { if (r.status() >= 400) errors.push(r.url() + ' ' + r.status()); });
+  const page = await context.newPage();
+  const act = (name) => page.locator('[data-act="' + name + '"]:visible').first().click();
+  const saved = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
+  const stepIds = () => page.locator('article').evaluateAll(nodes => nodes.map(n => n.dataset.id));
+  const modal = page.locator('#modal[open]');
+  const upload = async (...texts) => {
+    await act('import');
+    await page.setInputFiles('#files', texts.map((s, i) => ({
+      name: i + (s.startsWith('{') ? '.json' : '.txt'), mimeType: 'text/plain', buffer: Buffer.from(s),
+    })));
+    await modal.locator('[data-act="choose"]').waitFor({ state: 'detached' });
+  };
+
+  await page.goto(url);
+  assert.match(await page.innerText('#mast'), /0 \/ 370/);
+  assert.equal(await page.locator('#roster .classrow').count(), 16);
+  assert.equal(await page.locator('canvas').isVisible(), true);
+  // Render each zone from the actual map bundle, including its navigation controls.
+  const maps = await page.evaluate(() => {
+    const first = document.querySelector('article').dataset.id;
+    const blank = [];
+    for (const z of Object.keys(ZONES)) {
+      selectStep(QUESTS.find(t => t.z === z && !anywhere(t)).id);
+      const canvas = document.querySelector('#atlas canvas');
+      if (!canvas || !canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data.some(Boolean))
+        blank.push(z);
+      for (const button of document.querySelectorAll(
+        '#atlas [data-act^="point:"], #atlas [data-act^="port:"], #atlas [data-act^="exit:"]',
+      )) button.click();
+    }
+    selectStep(first);
+    return { count: Object.keys(ZONES).length, blank };
+  });
+  assert(maps.count >= 81);
+  assert.deepEqual(maps.blank, []);
+  const initial = await stepIds();
+  assert.equal(initial.length, 30);
+  await act('mark:' + initial[0]);
+  const itinerary = (await saved()).itinerary;
+  assert.deepEqual(itinerary.ids.slice(0, 29), initial.slice(1));
+  await page.reload();
+  assert.deepEqual(await stepIds(), itinerary.ids.slice(0, 30));
+  await act('mark:' + itinerary.ids[0]);
+  await act('undo');
+  assert.deepEqual((await saved()).itinerary, itinerary);
+  await act('loadTime');
+  await page.fill('#loadSeconds', '301');
+  await act('loadApply');
+  assert(await modal.isVisible());
+  await page.fill('#loadSeconds', '0');
+  await act('loadApply');
+  assert.equal((await saved()).loadSeconds, 0);
+  await act('mode:items');
+  await page.fill('#search', 'AH');
+  assert((await stepIds()).length);
+  assert.equal(await page.locator('article:not(:has(.auction))').count(), 0);
+  await act('mode:route');
+  await act('tour');
+  await modal.locator('[data-act^="stop:"]').last().click();
+  assert((await stepIds()).length > 30);
+  assert.equal(await page.locator('article.focused').count(), 1);
+  await act('solo:WAR');
+  await act('mode:route');
+  await page.selectOption('#start', 'permafrost');
+  assert.equal((await stepIds())[0], 'W4');
+
+  const downloading = page.waitForEvent('download');
+  await act('export');
+  const file = await downloading;
+  const backup = await readFile(await file.path(), 'utf8');
+  assert.deepEqual(JSON.parse(backup).selected, ['WAR']);
+  const inventory = 'Location\tName\tID\tCount\nBank\tGnarled Staff +4\t1\t1';
+  const achievement = 'C\tMagician Epic 1.0';
+  for (const pair of [[achievement, achievement], [inventory, backup], [inventory, 'unknown']]) {
+    await upload(...pair);
+    assert.match(await modal.innerText(), /File not recognized/);
+    await act('close');
+  }
+  await upload(achievement, inventory);
+  assert.equal(await modal.locator('input:checked').count(), 2);
+  await act('apply');
+  assert((await saved()).marks.includes('MAG'));
+  assert((await saved()).marks.includes('WIZ9.0'));
+  await upload(backup);
+  assert((await saved()).marks.includes('MAG'));
+  await act('restore');
+  assert.deepEqual((await saved()).marks, JSON.parse(backup).marks);
+
+  for (const lang of ['en', 'zh-CN']) {
+    if (lang !== 'en') await act('lang');
+    assert.equal(await page.getAttribute('html', 'lang'), lang);
+    for (const width of [1440, 1060, 910, 768, 390, 360, 320]) {
+      await page.setViewportSize({ width, height: 800 });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, lang + ' overflow');
+    }
+    await act('map:W4');
+    await act('zoom:+');
+    await act('point:0');
+    await page.keyboard.press('/');
+    assert.equal(await page.locator('#search').evaluate(el => el === document.activeElement), false);
+    assert(await page.locator('#atlas.expanded canvas').isVisible());
+    await page.keyboard.press('Escape');
+    assert.equal(await page.locator('body.lock, [inert]').count(), 0);
+    await act('map:W4');
+    await act('expand');
+    assert.equal(await page.locator('body.lock, [inert]').count(), 0);
+  }
+  if (url.startsWith('file:')) {
+    await page.click('.logo');
+    assert.equal(page.url(), url);
+  }
+  await act('lang');
+  const other = await context.newPage();
+  await other.goto(url);
+  await act('mark:W4');
+  const latest = await saved();
+  await other.click('[data-act="theme"]');
+  assert.deepEqual(await saved(), latest);
+  assert.match(await other.innerText('#toolbar .warn'), /another tab/);
+  await other.close();
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw Error('quota'); }; });
+  await act('undo');
+  assert.match(await page.innerText('#toast'), /Storage unavailable/);
+  assert.deepEqual(await saved(), latest);
+  assert.deepEqual(errors, []);
+  console.log('Browser OK', url);
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  try { await run(browser); } finally { await browser.close(); }
+})().catch(error => { console.error(error); process.exitCode = 1; });

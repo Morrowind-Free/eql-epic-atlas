@@ -64,6 +64,7 @@
 - `planner.js` 负责路线规划、剩余顺序校验和导入文件解析，`travel.js` 记录有向区线和传送坐标，并计算走法，`maps.js` 保存简化的地图轮廓和出口。
 - 重建地图需要 Python 3.10 或更高版本。运行 `python tools/maps.py <maps-directory>` 时，请将 `<maps-directory>` 替换为游戏默认地图目录的路径。提交前请检查生成的出口。
 - 使用 Node.js 20 或更高版本运行 `node tests/check.cjs`。如需部署自己的分支仓库，请将 GitHub Pages 的发布来源设为 `main` 分支的根目录。
+- 浏览器测试依次运行 `npm ci --prefix tools`、`node tools/node_modules/playwright/cli.js install chromium` 和 `node tests/browser.cjs`。默认在独立浏览器环境中测试离线页面，在最后一条命令后加上发布网址即可验证线上版本。
 
 欢迎纠错。请附步骤编号、游戏版本日期、区域、实例类型、坐标和复现条件。请勿附上角色名、聊天记录或原始导出文件。
 

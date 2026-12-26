@@ -1,6 +1,7 @@
 {
   "private": true,
   "devDependencies": {
+    "playwright": "1.66.1",
     "recast-navigation": "0.44.0"
   }
 }

@@ -102,13 +102,14 @@ document.addEventListener('change', (e) => {
 });
 function panel() {
   const t = byId[focus];
+  view = null;
   if (!t) {
+    closeMap();
     $('#atlas').innerHTML = '';
     return;
   }
   if (anywhere(t)) {
     closeMap();
-    view = null;
     $('#atlas').innerHTML = '<h3>' + L('Anywhere', '任意地点') + '</h3><p>' +
       L('You can combine these items where you are.', '可在当前位置合成，无需跑图。') + '</p>';
     return;
@@ -195,6 +196,7 @@ function panel() {
     act('help', L('Guide & sources', '指南与来源'), 'text') +
     '</div>';
   if (loaded) mountMap(t, peers);
+  if ($('#atlas').classList.contains('expanded')) setMapExpanded(true);
 }
 function mountMap(t, peers) {
   const canvas = $('canvas'),
@@ -341,7 +343,7 @@ function mountMap(t, peers) {
   canvas.onpointercancel = () => (drag = null);
   canvas.onpointerup = (e) => {
     if (drag && Math.hypot(e.clientX - drag[0], e.clientY - drag[1]) < 5) {
-      const hit = lastHit.reverse().find((m) => Math.hypot(e.offsetX - m.x, e.offsetY - m.y) < 11);
+      const hit = lastHit.findLast((m) => Math.hypot(e.offsetX - m.x, e.offsetY - m.y) < 11);
       if (hit) {
         if (hit.id !== t.id) move(hit.id);
         else point(hit.p);
