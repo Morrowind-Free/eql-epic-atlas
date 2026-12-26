@@ -357,7 +357,7 @@ function frame() {
     '<input id="search" type="search" value="' +
     E(filter) +
     '" placeholder="' +
-    L('Zone, NPC, item…', '区域、NPC、物品…') +
+    L('Zone, NPC, item, AH…', '区域、NPC、物品、AH…') +
     '" aria-label="' +
     L('Search', '搜索') +
     '"></label><select id="zone" aria-label="' +
@@ -391,6 +391,7 @@ function frame() {
       ? '<p class="warn">' + L('Storage unavailable. Export often.', '无法保存，请及时导出。') + '</p>'
       : '');
 }
+const auctionable = (s) => AH_ITEMS.has(normalize(s));
 function items(t) {
   const arr = parts(t);
   if (!arr.length) return '';
@@ -415,6 +416,11 @@ function items(t) {
           '">' +
           check(id, on, L('Have ', '已获得 ') + s) +
           link(s) +
+          (auctionable(s)
+            ? '<span class="auction" title="' +
+              L('Tradable. Check the Auction House for listings.', '可交易，可去拍卖行查询是否有货。') +
+              '">' + L('AH', 'AH 可交易') + '</span>'
+            : '') +
           (shared.size > 1
             ? act(
                 'shared:' + slot(t, i),
@@ -564,7 +570,9 @@ function list() {
           (status === 'done'
             ? done(t)
             : !done(t) && relevant(t, marks) && (status !== 'ready' || !need(t).length))) &&
-        (!q ||
+        (q === 'ah' || q === '可交易' || q === '拍卖行'
+          ? parts(t).some(auctionable)
+          : !q ||
           normalize(
             [t.id, t.c, ...CLASSES[t.c], ZONES[t.z], t.n, ...parts(t), t.zh, t.en].join(' '),
           ).includes(q)),

@@ -20,6 +20,8 @@ A bilingual field guide and route planner for all 16 EverQuest Legends epic ques
 4. Finish the first route step or tick its final output to advance without reordering. The browser remembers your remaining route and last stop across reloads. Undo restores the previous plan. Skipping ahead, reopening a step, changing classes or start, importing progress or choosing **Replan** recalculates the route. Filters only affect what you see.
 5. Expand the travel line for the recommended port, zone lines and estimated run. **Combined route** considers your previous objective. **By class** shows an independent port approach for each step. Choose a step for its map. Click a DRU or WIZ landing to zoom in. Gold numbers follow the listed coordinates. Teal dots indicate other objectives. **Routes without wizard or druid ports** lists neighboring entrances or a path from a chosen zone.
 
+Search **AH** for steps with tradable items. Check the Auction House for items marked **AH**. Listings depend on your server. Badges use the [EQL Wiki listing rules](https://eqlwiki.com/Patch_notes) and the stats and notes on linked item pages. Attunable gear is assessed before attunement. Unmarked items may lack reliable data.
+
 ### Travel estimates
 
 The planner assumes free access to the 14 DRU and 12 WIZ standard ports listed by [EQ Legends Tools](https://eqlegendstools.com/epic-quests/). Landing coordinates come from the game's `spells_us.txt`. Each leg compares continuing from the previous objective with porting again, including to a neighboring zone. Sky and Hate retain their quest instance entrances. See the [EQL Travel Guide](https://eqlwiki.com/Travel_Guide).

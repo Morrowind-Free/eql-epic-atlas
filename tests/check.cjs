@@ -205,6 +205,23 @@ Object.assign(context, {
 });
 for (const file of ['app', 'events']) vm.runInContext(fs.readFileSync(file + '.js', 'utf8'), context);
 const remaining = () => Array.from(vm.runInContext('seen', context), (t) => t.id);
+vm.runInContext(`{
+  const before = { mode, filter, status };
+  mode = 'items';
+  status = 'all';
+  for (const term of ['AH', '拍卖行', '可交易']) {
+    filter = term;
+    list();
+    if (!seen.length || seen.some(t => !parts(t).some(auctionable)))
+      throw Error('Incorrect AH results for ' + term);
+  }
+  ({mode, filter, status} = before);
+  list();
+}`, context);
+assert.equal(vm.runInContext('items(byId.MAG19).match(/class="auction"/g).length', context), 2);
+assert(vm.runInContext('[...AH_ITEMS].every(k => WIKI[k] && want.has(k))', context));
+for (const name of ['Tiny Gem', 'Snow Blossoms', '1st Piece of Staff', '3rd Piece of Staff'])
+  assert.equal(vm.runInContext(`auctionable("${name}")`, context), false);
 function click(act) {
   const target = { dataset: { act }, closest: (selector) => selector === '[data-act]' ? target : null };
   handlers.click({ target });
