@@ -124,16 +124,19 @@ const reference = (t) =>
       i % 2 ? E(s) : s === 'Forage' ? L('Forage', '采集') : link(s, targetPages[t.id]),
     )
     .join('');
-const names = new Map(Object.keys(WIKI).map((k) => [k, k]));
+// Some intermediate items and NPCs only occur in the instructions. Use a
+// full-name wiki search until an individual entry can be verified.
+const names = new Set(Object.keys(WIKI));
+WIKI_SEARCH.forEach((s) => names.add(normalize(s)));
 QUESTS.forEach((t) =>
-  [...parts(t), ...t.n.split(/ → | \/ | ⇄ /), ZONES[t.z]].forEach((x) => names.set(normalize(x), x)),
+  [...parts(t), ...t.n.split(/ → | \/ | ⇄ /), ZONES[t.z]].forEach((x) => names.add(normalize(x))),
 );
 const reEntity = new RegExp(
   '(?<![a-z0-9])(' +
-    [...names.keys()]
+    [...names]
       .filter(
         (x) =>
-          x.length >= 5 &&
+          (x.length >= 5 || ['envy', 'woe', 'gwan', 'jark', 'ruby', 'vira', 'deep', 'note'].includes(x)) &&
           ![
             'north',
             'south',
@@ -161,7 +164,7 @@ const reEntity = new RegExp(
     ')(?![a-z0-9])',
   'ig',
 );
-function rich(s) {
+function rich(s, step) {
   return s
     .split(/\{([^}]+)\}/)
     .map((q, i) =>
@@ -169,7 +172,15 @@ function rich(s) {
         ? act('say', E(q) + glyph('copy', 12), 'say', 'data-text="' + E(q) + '"')
         : q
             .split(reEntity)
-            .map((v, j) => (j % 2 ? link(v) : E(v)))
+            .map((v, j) => {
+              if (!(j % 2)) return E(v);
+              // Avoid linking ordinary English words, e.g. "deep" or "note".
+              if ((/^deep$/i.test(v) && !['M7', 'M9'].includes(step?.id)) ||
+                  (/^note$/i.test(v) && step?.id !== 'PAL11')) return E(v);
+              // W3's heading is the monster. In prose the bare name is the item.
+              const page = step && step.id !== 'W3' && v === step.n ? targetPages[step.id] : undefined;
+              return link(v, page);
+            })
             .join(''),
     )
     .join('');
@@ -549,7 +560,7 @@ function card(t) {
     travelHint(t) +
     (mode === 'items'
       ? act('jump:' + t.id, L('Step details', '查看步骤'), 'text')
-      : '<p>' + rich(text) + '</p>') +
+      : '<p>' + rich(text, t) + '</p>') +
     items(t) +
     (!ok && deps.length
       ? '<div class="needs">' +

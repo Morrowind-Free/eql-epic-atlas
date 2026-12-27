@@ -218,6 +218,36 @@ Object.assign(context, {
   clearTimeout() {},
 });
 for (const file of ['app', 'events']) vm.runInContext(fs.readFileSync(file + '.js', 'utf8'), context);
+// In a combined route the preceding card may be for a different class.
+// Check the actual instruction links independently of the heading and loot row.
+const { rich, normalize, parts } = vm.runInContext('({ rich, normalize, parts })', context);
+for (const t of QUESTS) {
+  for (const lang of ['zh', 'en']) {
+    const label = t.id + ' ' + lang;
+    assert.doesNotMatch(t[lang], /下列物品|冰心|红绿鳞|冰图腾|保留 a brigand|the listed (?:item|drop)/i, label);
+    const html = rich(t[lang], t);
+    const links = new Map(Array.from(html.matchAll(/href="([^"]+)">([^<]+)<\/a>/g),
+      ([, href, name]) => [normalize(name.replaceAll('&#39;', "'")), href]));
+    for (const name of [...parts(t), ...t.n.split(/ → | ⇄ | \/ /)]) {
+      assert(links.get(normalize(name))?.startsWith('https://eqlwiki.com/'), label + ' missing ' + name);
+    }
+    if (['D4', 'Q5'].includes(t.id)) {
+      assert.match(t[lang], /不要击杀 a brigand|Do not kill a brigand/);
+      assert.match(t[lang], /自行消失|despawn/);
+      assert.equal(links.get('a brigand'), 'https://eqlwiki.com/A_brigand');
+    }
+    if (t.id === 'W16') {
+      for (const name of ["Redblade's Legacy", 'Heart of Frost', 'Totem of the Freezing War',
+        'Red Dragon Scales', 'Green Dragon Scales', 'Hand of the Maestro']) {
+        assert.equal(links.get(normalize(name)), 'https://eqlwiki.com/' + name.replaceAll(' ', '_').replace("'", '%27'));
+      }
+    }
+    if (t.id === 'W3') {
+      assert.equal(links.get('hand of the maestro (mob)'), 'https://eqlwiki.com/Hand_of_the_Maestro_(Mob)');
+      assert.equal(links.get('hand of the maestro'), 'https://eqlwiki.com/Hand_of_the_Maestro');
+    }
+  }
+}
 assert.equal(vm.runInContext('title("WAR")', context), CLASSES.WAR[1]);
 const remaining = () => Array.from(vm.runInContext('seen', context), (t) => t.id);
 vm.runInContext(`{

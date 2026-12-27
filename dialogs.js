@@ -108,15 +108,15 @@ function guide() {
         '展开路线可查看沿途出口和传送人。点击“过区”可修改每次读图要等多久。跑距尽量沿地形估算，标为直线的路段可能需要绕行。没有坐标的部分不计入跑距。',
       ) +
       '</p><p>' +
-      L(
-        'For Rogue, mark any dagger or quill drops from Renux and the General at R12. The D steps provide the dagger and the Q steps provide the quill if needed.',
-        '盗贼击杀 Renux 和将军后，可在 R12 勾选掉落的匕首或羽笔。未掉落的匕首可通过 D 组步骤兑换，羽笔可通过 Q 组步骤兑换。',
-      ) +
+      rich(L(
+        'For Rogue, mark Jagged Diamond Dagger from Renux Herkanor and Cazic Quill from General V`ghera at R12 if they drop. Otherwise trade with Vilnius the Small for Jagged Diamond Dagger (D1–D4) or Cazic Quill (Q1–Q5).',
+        '盗贼可在 R12 勾选 Renux Herkanor 掉落的 Jagged Diamond Dagger 和 General V`ghera 掉落的 Cazic Quill。缺哪件就找 Vilnius the Small 兑换哪件。D1–D4 兑换 Jagged Diamond Dagger，Q1–Q5 兑换 Cazic Quill。',
+      )) +
       '</p><p>' +
-      L(
+      rich(L(
         'When combining epics, count each hand-in separately. Paladin and Shadow Knight each need a Ghoulbane. Warrior and Bard each need Red Dragon Scales. For Druid and Ranger, use the first Ancient Pattern before obtaining another. Do the same for Pulsing Green Stone.',
-        '多职业联跑时，按交付次数准备材料。圣骑士和暗影骑士各需一把 Ghoulbane，战士和诗人各需一片红龙鳞。德鲁伊和游侠联跑时，Ancient Pattern 和 Pulsing Green Stone 都建议用完一份再取下一份。',
-      ) +
+        '多职业联跑时，按交付次数准备材料。圣骑士和暗影骑士各需一把 Ghoulbane，战士和诗人各需一份 Red Dragon Scales。德鲁伊和游侠联跑时，Ancient Pattern 和 Pulsing Green Stone 都建议用完一份再取下一份。',
+      )) +
       '</p><p>' +
       L(
         'The Wizard and Shadow Knight finales can lower or reset True Spirit faction. For a fresh run of all three epics, the route schedules WIZ13, then SHD16–17, then the Shaman trades starting at S2. If Shaman trades are already marked, it prioritizes S22 before those finales. Recheck faction in game before each trade.',

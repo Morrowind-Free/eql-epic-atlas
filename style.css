@@ -97,6 +97,11 @@ a {
   color: var(--a);
   text-decoration: none;
 }
+p a:not(:hover) {
+  text-decoration: underline dotted;
+  text-decoration-color: color-mix(in srgb, currentColor 55%, transparent);
+  text-underline-offset: 3px;
+}
 a:hover {
   text-decoration: underline;
   text-underline-offset: 3px;

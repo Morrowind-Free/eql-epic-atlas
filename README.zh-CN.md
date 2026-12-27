@@ -51,12 +51,13 @@
 
 本攻略以 2026 年 12 月的昆克版本为准。任务信息结合[官方史诗任务介绍](https://www.everquestlegends.com/news/eql-kunark-epics)、[版本更新公告](https://www.everquestlegends.com/patch-notes)、[EQLWiki](https://eqlwiki.com/)、[EQ Legends Tools](https://eqlegendstools.com/epic-quests/)、游戏内观察和地图数据交叉核对。职业面板可直达各职业任务页，尚未核实独立词条的名称链接到百科搜索。
 
-- Drusella Sathir 掉落绿石（Pulsing Green Stone）和盘曲杖（Gnarled Staff）。绿石有 Lore 限制，需分次取得。诗人琴弦（Undead Dragongut Strings）可从 Trakanon 获得。法师完成任务后自动学会 Manifest Elements。
-- [战士剑刃](https://eqlwiki.com/Warrior_Epic_Quest)可击杀或交换取得。只有交换时才需要酒桶、冰块和两件水下呼吸器。[圣骑士火剑](https://eqlwiki.com/Zimel%27s_Blades_%28SoulFire%29)在酒馆只交四瓶香槟，果汁和食物留给囚犯。
-- [萨满](https://eqlwiki.com/Shaman_Epic_Quest)击杀 Neh 后先查阵营。已达 ally 就在雾城顺路做 S21，否则先去 S20 交日记。两步都完成且阵营达到上限后再交 S22。
+- Drusella Sathir 掉落 [Pulsing Green Stone](https://eqlwiki.com/Pulsing_Green_Stone) 和 [Gnarled Staff](https://eqlwiki.com/Gnarled_Staff)。Pulsing Green Stone 有 Lore 限制，同一时间只能持有一颗。吟游诗人可从 Trakanon 取得 [Undead Dragongut Strings](https://eqlwiki.com/Undead_Dragongut_Strings)。法师完成任务后自动学会 Manifest Elements。
+- [战士](https://eqlwiki.com/Warrior_Epic_Quest)可击杀 Denken Strongpick 或向他兑换 [Ancient Sword Blade](https://eqlwiki.com/Ancient_Sword_Blade)。兑换时需一起交 [Keg of Vox Tail Ale](https://eqlwiki.com/Keg_of_Vox_Tail_Ale)、[Block of Permafrost](https://eqlwiki.com/Block_of_Permafrost) 和两件 [Rebreather](https://eqlwiki.com/Rebreather)。做 [SoulFire](https://eqlwiki.com/Zimel%27s_Blades_%28SoulFire%29) 时，酒馆里的 Tykar Renlin 只收四瓶 [Drom's Champagne](https://eqlwiki.com/Drom%27s_Champagne)。[Bog Juice](https://eqlwiki.com/Bog_Juice) 和 [Edible Goo](https://eqlwiki.com/Edible_Goo) 留给牢房里的 a prisoner。
+- [萨满](https://eqlwiki.com/Shaman_Epic_Quest)击杀 Neh'Ashiir 后先查 True Spirit 阵营。已达 ally 就在 City of Mist 顺路做 S21，否则先去 S20 向水下的 Spirit Sentinel 交 [Neh'Ashiir's Diary](https://eqlwiki.com/Neh%60Ashiir%27s_Diary)。两步都完成且阵营达到上限后再交 [Iksar Scale](https://eqlwiki.com/Iksar_Scale)（S22）。
 - [三职业联跑](https://eqlegendstools.com/epic-quests/)从零开始时，先做巫师 WIZ13，再做暗影骑士 SHD16–17，最后从 S2 开始萨满交付。若已勾选萨满阵营交付，规划器会优先安排 S22，避免已积累的 True Spirit 阵营值被扣减或重置。路线依据勾选记录，实际阵营以游戏内为准。
-- 德鲁伊和游侠联跑时，规划器会错开[图样](https://eqlwiki.com/Ancient_Pattern)和绿石的获取。若已为游侠取得其中一件，先用掉该件再取德鲁伊的那一份。
-- 虚圈标出搜索范围。巡逻、实例和旧图层可能存在差异。Faydedar 入口、幼蜥触发模式和个别阵营答复仍需核实。以当前游戏提示为准。未对每个职业逐步通关实测。
+- 德鲁伊和游侠联跑时，规划器会错开 [Ancient Pattern](https://eqlwiki.com/Ancient_Pattern) 和 [Pulsing Green Stone](https://eqlwiki.com/Pulsing_Green_Stone) 的获取。若已为游侠取得其中一件，先用掉该件再取德鲁伊的那一份。
+- 盗贼在 D4 和 Q5 等 [Vilnius the Small](https://eqlwiki.com/Vilnius_the_Small) 时，不要击杀占位怪（PH）[a brigand](https://eqlwiki.com/A_brigand)。等它在游戏时间接近 20:00 自行消失，误杀后需再等一轮。
+- 虚圈标出搜索范围。巡逻、实例和旧图层可能存在差异。Faydedar 入口、Iksar Broodling 的实例刷新条件和个别阵营答复仍需核实。以当前游戏提示为准。未对每个职业逐步通关实测。
 
 ## 开发
 

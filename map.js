@@ -23,8 +23,8 @@ function retryMap() {
 const planeGate = (z) => GATES[ZONES[z]][0].slice(1).join(', ');
 const travel = {
   airplane: [
-    'Click the sphere in East Freeport bay at ' + planeGate('airplane') + '. From island 1 buy Efreeti’s Key at 1386,601 for the quest room pad 1612,533. Return at 1471,646. For outer islands clear the princess for Key of the Misplaced. Use the pad at 1360,370. Island 2 Protector of Sky → Key of Misfortune. 3 Gorgalosk → Key of Beasts. 4 Keeper of Souls → Avian Key. 5 Spiroc Lord → Key of the Swarm. 6 kill central Bzzazzt and follow splits through Bazzt Zzzt for Key of Scale. Use each exit below. Get keys before the Necromancer moves the princess.',
-    'East Freeport 海湾 ' + planeGate('airplane') + ' 点球进入。一岛 1386,601 买 Efreeti’s Key，1612,533 去任务房，1471,646 返回。外岛先杀公主拿 Key of the Misplaced，点 1360,370。二岛 Protector of Sky 给 Key of Misfortune，三岛 Gorgalosk 给 Key of Beasts，四岛 Keeper of Souls 给 Avian Key，五岛 Spiroc Lord 给 Key of the Swarm。六岛杀中央 Bzzazzt，沿分裂链打到 Bazzt Zzzt 拿 Key of Scale。逐岛按下方出口走。死灵叫走公主前先拿钥匙。',
+    'Click the sphere in East Freeport bay at ' + planeGate('airplane') + '. On island 1 buy Efreeti’s Key at 1386,601 for the quest room pad at 1612,533. Return at 1471,646. For the outer islands kill a thunder spirit princess for Key of the Misplaced and use the pad at 1360,370. Get keys before the Necromancer starts NEC21, which makes a thunder spirit princess leave. Kill each boss for the next key. Island 2 Protector of Sky → Key of Misfortune. Island 3 Gorgalosk → Key of Beasts. Island 4 Keeper of Souls → Avian Key. Island 5 The Spiroc Lord → Key of the Swarm. On island 6 kill the central Bzzazzt and its successive spawns through Bazzt Zzzt for Key of Scale. Use the exits below.',
+    '在 East Freeport 海湾 ' + planeGate('airplane') + ' 点击传送球。第 1 岛在 1386,601 买 Efreeti’s Key，点击 1612,533 的传送台去任务房，在 1471,646 返回。前往外岛需击杀 a thunder spirit princess 取得 Key of the Misplaced，再点 1360,370 的传送台。死灵法师做 NEC21 会让 a thunder spirit princess 离开，请先拿齐钥匙。其余各岛击杀首领取钥匙。第 2 岛 Protector of Sky → Key of Misfortune，第 3 岛 Gorgalosk → Key of Beasts，第 4 岛 Keeper of Souls → Avian Key，第 5 岛 The Spiroc Lord → Key of the Swarm。第 6 岛击杀中央的 Bzzazzt 和依次分裂出的敌人，直到击杀 Bazzt Zzzt 取得 Key of Scale。逐岛出口见下方。',
   ],
   hateplane: [
     'Oasis tower ' + planeGate('hateplane') + '. Sword for normal zone, Hail voidling and say {danger} for raid. Gate out.',
@@ -39,8 +39,8 @@ const travel = {
     '−101,−540 附近 Captain of the Guard 掉 A Stone Key，开 0,337 的宫殿门。0,442 电梯用 Key of Torsis 或开锁。',
   ],
   chardok: [
-    'Normal bridge for betrayer. Click door −520,824 for Royals. Bring lockpicking at −651,1129.',
-    '普通桥区打叛徒，点 −520,824 城堡门开王室。−651,1129 需要开锁。',
+    'For A Metal Pipe (Fi), kill an iksar betrayer by the bridge in normal Chardok. Click the castle door at −520,824 for the Royals instance. Bring lockpicking at −651,1129.',
+    '要拿 A Metal Pipe (Fi)，在普通区桥边击杀 an iksar betrayer。要进王室实例，点击 −520,824 的城堡门。−651,1129 需要开锁。',
   ],
   kedge: [
     'Use water breathing before diving to the entrance. Inside, hail the voidling and say {danger} for the raid.',
@@ -51,8 +51,8 @@ const travel = {
     'Paineel 的水下门需用 Hole Key，缺钥可请人开门。',
   ],
   karnor: [
-    'See the voidling for the Drusella raid. Verify the boss before committing to a lockout.',
-    '找 voidling 选 Drusella 团本，锁定前核对首领。',
+    'See the Voidling for the Drusella Sathir raid. Verify the boss before committing to a lockout.',
+    '找 Voidling 选择 Drusella Sathir 团本，锁定前核对首领。',
   ],
   sebilis: [
     'Check raid availability before clearing to Trakanon.',
@@ -63,8 +63,8 @@ const travel = {
     '隐湾水下入口在 −11530,−3728。',
   ],
   skyfire: [
-    'Guardians of the Peak raid at 2714,2889 near VP, Hail voidling and say {danger}. Keep this separate from the normal Cleric event.',
-    'VP 门前 2714,2889 找 voidling 说 {danger} 开三龙团本。牧师事件在普通区单独做。',
+    'At the entrance to Veeshan’s Peak (2714,2889), hail the Voidling and say {danger} for Guardians of the Peak. The Cleric fight with Zordakalicus Ragefire (C12) takes place in the normal zone.',
+    '在 Veeshan’s Peak 门前 2714,2889 找 Voidling，Hail 后说 {danger} 开启 Guardians of the Peak 团本。牧师在普通区完成击杀 Zordakalicus Ragefire 的事件（C12）。',
   ],
 };
 let origin = '';
