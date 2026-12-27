@@ -629,6 +629,31 @@ article.focused {
 article.done {
   opacity: 0.64;
 }
+.epic-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 9px;
+  padding: 7px 10px;
+  margin-bottom: 10px;
+  font-size: 13px;
+  color: var(--gold);
+  border-radius: 6px;
+  background: linear-gradient(100deg, color-mix(in srgb, var(--gold) 14%, transparent), transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--gold) 28%, transparent);
+}
+.epic-banner span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.epic-banner a {
+  color: inherit;
+  font: bold 15px var(--serif);
+}
+.epic-banner small {
+  color: var(--teal);
+  margin-left: auto;
+}
 article .row {
   justify-content: flex-start;
   gap: 10px;
@@ -734,6 +759,31 @@ p {
 .chip {
   color: var(--a);
   background: var(--raised);
+}
+.step-ref {
+  display: inline-block;
+  padding: 0 5px;
+  margin: 0 1px;
+  font-size: 0.9em;
+  font-weight: 600;
+  color: var(--a);
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 26%, transparent);
+  white-space: nowrap;
+}
+.step-ref.complete {
+  color: var(--teal);
+}
+.step-ref:hover,
+.step-ref:focus-visible {
+  color: var(--gold);
+  border-color: currentColor;
+}
+.step-preview {
+  overflow-wrap: anywhere;
+}
+.step-preview h3 {
+  margin: 10px 0 3px;
 }
 .catchup {
   margin-top: 7px;

@@ -81,7 +81,7 @@ function toggleMark(id) {
   checkpoint();
   if (id === t.id && done(t)) {
     marks.delete(id);
-    t.items.forEach((_, i) => marks.delete(slot(t, i)));
+    t.items.forEach((_, i) => marks.delete(realSlot(t, i)));
   } else if (marks.has(id)) marks.delete(id);
   else marks.add(id);
   return true;
@@ -312,6 +312,8 @@ document.addEventListener('click', (event) => {
       const x = [...seen.slice(pos + 1), ...seen.slice(0, pos + 1)].find((v) => !done(v) && !need(v).length);
       return x ? move(x.id) : toast(L('No ready steps in this view', '当前筛选没有可做步骤'));
     }
+    case 'preview':
+      return previewStep(t);
     case 'jump':
       modal.close();
       closeMap();

@@ -55,6 +55,7 @@ const icons = {
   undo: 'M3 10h11a6 6 0 0 1 0 12h-2M8 5l-5 5 5 5',
   copy: 'M8 8h12v13H8zM4 16V3h12',
   check: 'M4 12l5 5L20 5',
+  trophy: 'M6 3h12v5a6 6 0 0 1-12 0ZM6 5H2v2a5 5 0 0 0 5 5M18 5h4v2a5 5 0 0 1-5 5M12 14v5m-4 2h8m-6-2h4',
   class: 'M4 5h16M4 12h16M4 19h16M9 2v6m6 1v6m-9 1v6',
   expand: 'M3 9V3h6m6 0h6v6m0 6v6h-6m-6 0H3v-6',
   refresh: 'M20 10a8 8 0 1 0-1 7M20 4v6h-6',
@@ -98,7 +99,7 @@ const color = (c) =>
     '#d59880',
     '#95b7ef',
   ][codes.indexOf(c)];
-const badge = (c) => '<span class="tag" style="--t:' + color(c) + '">' + c + '</span>';
+const badge = (c) => '<span class="tag" title="' + E(title(c)) + '" style="--t:' + color(c) + '">' + c + '</span>';
 function url(s, path) {
   let k = path || WIKI[normalize(s)];
   return (
@@ -164,6 +165,28 @@ const reEntity = new RegExp(
     ')(?![a-z0-9])',
   'ig',
 );
+const stepZone = (t) => anywhere(t) ? L('Anywhere', '任意地点') : ZONES[t.z];
+const stepState = (t) => done(t) ? L('Completed', '已完成') : L('Not completed', '未完成');
+function stepLink(t) {
+  const hint = [title(t.c), t.id, stepState(t), t.n, stepZone(t), ...new Set(t.items)].join(' · ');
+  return act('preview:' + t.id, (done(t) ? '✓ ' : '') + t.id, 'step-ref' + (done(t) ? ' complete' : ''),
+    'aria-haspopup="dialog" aria-label="' + E(hint) + '" title="' + E(hint) + '"');
+}
+// Only scan plain text. Wiki titles and copyable commands must stay intact.
+function stepReferences(text) {
+  return E(text).replace(/\b([A-Z]+)(\d+)(?:[–-]([A-Z]*)(\d+))?\b/g, (raw, prefix, first, endPrefix, last) => {
+    if (!byId[prefix + first]) return raw;
+    if (!last) return stepLink(byId[raw]);
+    if ((endPrefix && endPrefix !== prefix) || !byId[prefix + last] || +last <= +first) return raw;
+    const links = [];
+    for (let i = +first; i <= +last; i++) {
+      const t = byId[prefix + i];
+      if (!t) return raw;
+      links.push(stepLink(t));
+    }
+    return links.join(L(', ', '、'));
+  });
+}
 function rich(s, step) {
   return s
     .split(/\{([^}]+)\}/)
@@ -173,7 +196,7 @@ function rich(s, step) {
         : q
             .split(reEntity)
             .map((v, j) => {
-              if (!(j % 2)) return E(v);
+              if (!(j % 2)) return stepReferences(v);
               // Avoid linking ordinary English words, e.g. "deep" or "note".
               if ((/^deep$/i.test(v) && !['M7', 'M9'].includes(step?.id)) ||
                   (/^note$/i.test(v) && step?.id !== 'PAL11')) return E(v);
@@ -419,29 +442,33 @@ function frame() {
       : '');
 }
 const auctionable = (s) => AH_ITEMS.has(normalize(s));
+function materialLabel(t) {
+  if (t.bonus) return L('Optional drop', '额外掉落');
+  if (t.id === 'S13') return L('Reward', '奖励');
+  if (t.id === 'W10') return L('Island keys', '逐岛钥匙');
+  return t.tradeOnly ? L('Trade route only', '仅交换路线') : L('Bring', '备齐');
+}
 function items(t) {
   const arr = parts(t);
-  if (!arr.length) return '';
+  if (!arr.length && !t.confirm) return '';
   return (
     '<div class="loot">' +
+    (t.returned ? '<small>' + L('Traded and received back', '已交付并取回') + '</small>' : '') +
     arr
       .map((s, i) => {
         const id = realSlot(t, i),
           on = marks.has(id);
         const shared = new Set(
-          want
-            .get(normalize(s))
+          (want.get(normalize(s)) || [])
             .map(([v]) => v.c)
             .filter((c) => selected.includes(c)),
         );
         return (
-          (i === t.items.length
-            ? '<small>' + (t.tradeOnly ? L('Trade route only', '仅交换路线') : L('Bring', '备齐')) + '</small>'
-            : '') +
+          (i === t.items.length ? '<small>' + materialLabel(t) + '</small>' : '') +
           '<span class="item ' +
           (on ? 'got' : '') +
           '">' +
-          check(id, on, L('Have ', '已获得 ') + s) +
+          check(id, on, (t.returned ? L('Traded and received back ', '已交付并取回 ') : L('Have ', '已获得 ')) + s) +
           link(s) +
           (auctionable(s)
             ? '<span class="auction" title="' +
@@ -460,6 +487,7 @@ function items(t) {
         );
       })
       .join('') +
+    (t.confirm ? '<span class="item">' + check(t.id, done(t), L(...t.confirm)) + L(...t.confirm) + '</span>' : '') +
     '</div>'
   );
 }
@@ -517,6 +545,23 @@ function travelHint(t) {
     '</details>'
   );
 }
+// Identify rewards by name, not by array position (Rogue ends with recovery trades).
+const epicSteps = new Set(QUESTS.filter(t => CLASSES[t.c][2].split(' & ').includes(t.items[0])));
+function lastRangerReward() {
+  if (mode === 'route') {
+    const planned = route.flatMap(g => g.batch).findLast(t => t.c === 'RNG' && epicSteps.has(t));
+    if (planned) return planned;
+  }
+  return done(byId.RNG35) && !done(byId.RNG33) ? byId.RNG33 : byId.RNG35;
+}
+function epicBanner(t) {
+  if (!epicSteps.has(t)) return '';
+  const last = t.c !== 'RNG' || lastRangerReward() === t;
+  const reward = link(t.items[0]) + (t.items.length > 1 ? ' ×' + t.items.length : '');
+  return '<div class="epic-banner">' + glyph('trophy', 17) +
+    '<strong>' + title(t.c) + ' · ' + (last ? L('Final step', '最后一步') : L('Epic reward', '史诗奖励')) +
+    '</strong><span>' + reward + '</span>' + (done(t) ? '<small>✓ ' + stepState(t) + '</small>' : '') + '</div>';
+}
 function card(t) {
   const deps = need(t),
     ok = done(t);
@@ -529,7 +574,7 @@ function card(t) {
     '" class="' +
     (focus === t.id ? 'focused ' : '') +
     (ok ? 'done' : '') +
-    '"><div class="row">' +
+    '">' + epicBanner(t) + '<div class="row">' +
     check(t.id, ok, L('Complete ', '完成 ') + t.id) +
     badge(t.c) +
     '<h4>' +

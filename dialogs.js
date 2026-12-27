@@ -5,6 +5,26 @@ function dialog(title, body) {
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
 }
+// Inspect a reference without adding a class, changing filters or replanning.
+function previewStep(t) {
+  const inView = seen.includes(t) && mode !== 'items';
+  const action = !selected.includes(t.c)
+    ? '<small>' + L('This class is outside your current route.', '此职业未加入当前路线。') + '</small>'
+    : act('jump:' + t.id, (inView ? L('Jump to step', '跳到此步') :
+        L('Show in class guide (clear filters)', '在分职攻略查看（清除筛选）')) + glyph('arrow', 16), 'primary');
+  dialog(
+    title(t.c) + ' · ' + t.id + (optional(t) ? L(' · Recovery', ' · 补救') : ''),
+    '<div class="step-preview">' + epicBanner(t) +
+    '<div class="mini">' + badge(t.c) + E(stepZone(t)) +
+    '<strong' + (done(t) ? ' class="ready">✓ ' : '>') + stepState(t) + '</strong></div>' +
+    '<h3>' + reference(t) + '</h3>' +
+    (t.p.length ? '<small>' + E(coordinates(ZONES[t.z], t.p[0], t.area)) + '</small>' : '') +
+    '<p>' + rich(t[zh ? 'zh' : 'en'], t) + '</p>' +
+    (t.items.length && !epicSteps.has(t) ? '<p>' + (t.returned ? L('Received back', '取回') : L('Reward', '获得')) +
+      ' · ' + t.items.map(s => link(s)).join(L(', ', '、')) + '</p>' : '') +
+    action + '</div>',
+  );
+}
 function manage() {
   dialog(
     L('Completed epics', '已完成的史诗'),
@@ -109,8 +129,8 @@ function guide() {
       ) +
       '</p><p>' +
       rich(L(
-        'For Rogue, mark Jagged Diamond Dagger from Renux Herkanor and Cazic Quill from General V`ghera at R12 if they drop. Otherwise trade with Vilnius the Small for Jagged Diamond Dagger (D1–D4) or Cazic Quill (Q1–Q5).',
-        '盗贼可在 R12 勾选 Renux Herkanor 掉落的 Jagged Diamond Dagger 和 General V`ghera 掉落的 Cazic Quill。缺哪件就找 Vilnius the Small 兑换哪件。D1–D4 兑换 Jagged Diamond Dagger，Q1–Q5 兑换 Cazic Quill。',
+        'Select a step number to preview it. A check means it is complete. The trophy marks each epic reward. For Rogue, Jagged Diamond Dagger shares one check across R9, D4 and R12. Cazic Quill shares one across R11, Q5 and R12. Marking a drop skips its recovery trades.',
+        '点击正文中的步骤编号可预览详情，✓ 表示已完成。奖杯标出史诗奖励。盗贼的 Jagged Diamond Dagger 在 R9、D4、R12 同步勾选，Cazic Quill 在 R11、Q5、R12 同步勾选。若已拾取，勾选后会跳过对应的补救任务。',
       )) +
       '</p><p>' +
       rich(L(
@@ -118,10 +138,10 @@ function guide() {
         '多职业联跑时，按交付次数准备材料。圣骑士和暗影骑士各需一把 Ghoulbane，战士和诗人各需一份 Red Dragon Scales。德鲁伊和游侠联跑时，Ancient Pattern 和 Pulsing Green Stone 都建议用完一份再取下一份。',
       )) +
       '</p><p>' +
-      L(
+      rich(L(
         'The Wizard and Shadow Knight finales can lower or reset True Spirit faction. For a fresh run of all three epics, the route schedules WIZ13, then SHD16–17, then the Shaman trades starting at S2. If Shaman trades are already marked, it prioritizes S22 before those finales. Recheck faction in game before each trade.',
         '巫师和暗影骑士的最终交付可能降低或重置 True Spirit 阵营值。三职业从头联跑时，路线先安排 WIZ13，再做 SHD16–17，之后从 S2 开始萨满交付。若已记录萨满阵营交付，路线会优先安排 S22，以保留已积累的阵营值。每次交付前仍需在游戏内确认阵营。',
-      ) +
+      )) +
       '</p><h3>' +
       L('Maps & evidence', '地图与依据') +
       '</h3><p>' +

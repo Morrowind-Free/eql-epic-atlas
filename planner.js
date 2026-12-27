@@ -6,7 +6,15 @@ const anywhere = (t) => ['DRU11', 'RNG11', 'SHD15'].includes(t.id);
 const main = (c) => QUESTS.filter((t) => t.c === c && !optional(t));
 const slot = (t, i) => t.id + '.' + i;
 const parts = (t) => [...t.items, ...(t.materials || [])];
-const realSlot = (t, i) => (t.id === 'R12' && i > 0 ? ['D4', 'Q5'][i - 1] : slot(t, i));
+// Keep the original D4/Q5 save keys. The trade, the optional drop and
+// the corresponding R12 material are three views of one item.
+const recoveryIds = ['D4', 'Q5'];
+function realSlot(t, i) {
+  if (recoveryIds.includes(t.id)) return t.id;
+  if (t.id === 'R12' && i > 0) return recoveryIds[i - 1];
+  if (t.bonus && i >= t.items.length) return t.bonus;
+  return slot(t, i);
+}
 const flags = new Set([
   ...codes,
   ...QUESTS.flatMap((t) => [t.id, ...parts(t).map((_, i) => realSlot(t, i))]),
@@ -21,6 +29,9 @@ const normalize = (s) =>
 const want = new Map();
 for (const t of QUESTS)
   parts(t).forEach((s, i) => {
+    // Inventory can't prove a hand-in and return. Index shared Rogue
+    // items only once, at R12, so one copy still has one import match.
+    if (t.returned || (t.id !== 'R12' && recoveryIds.includes(realSlot(t, i)))) return;
     const key = normalize(s);
     if (!want.has(key)) want.set(key, []);
     want.get(key).push([t, i]);
@@ -29,7 +40,7 @@ function complete(t, marks) {
   return (
     marks.has(t.c) ||
     marks.has(t.id) ||
-    (t.items.length > 0 && t.items.every((_, i) => marks.has(slot(t, i))))
+    (t.items.length > 0 && t.items.every((_, i) => marks.has(realSlot(t, i))))
   );
 }
 // Both classes use the pattern at the wheel and the green stone at Foloal.
@@ -37,7 +48,7 @@ const loreTrades = { DRU16: 23, RNG16: 23, DRU25: 26, RNG25: 26 };
 const spiritTrades = ['S2', 'S5', 'S7', 'S10', 'S11', 'S13', 'S17', 'S18', 'S19', 'S20', 'S21'];
 function required(t, selected, marks) {
   const ids = t.dep.slice();
-  if (t.id === 'R12') ids.push('D4', 'Q5');
+  if (t.id === 'R12') ids.push(...recoveryIds);
   // A kill can remove the other class's quest giver, even across separate visits.
   if (t.id === 'Q4' && selected.includes('PAL')) ids.push('PAL16');
   if (t.id === 'MAG13' && selected.includes('SHM')) ids.push('S19');

@@ -156,6 +156,23 @@ verify(codes, new Set(['D4', 'Q5', 'WIZ']));
 assert.equal(realSlot(byId.R12, 0), 'R12.0');
 assert.equal(realSlot(byId.R12, 1), 'D4');
 assert.equal(realSlot(byId.R12, 2), 'Q5');
+for (const [recovery, drop, name] of [
+  ['D4', 'R9', 'Jagged Diamond Dagger'], ['Q5', 'R11', 'Cazic Quill'],
+]) {
+  assert.equal(byId[recovery].items[0], name);
+  assert.equal(realSlot(byId[recovery], 0), recovery);
+  assert.equal(realSlot(byId[drop], 1), recovery);
+  const have = new Set([recovery]);
+  assert(complete(byId[recovery], have));
+  assert(!complete(byId[drop], have) && !complete(byId.R12, have));
+}
+for (const id of ['M12', 'M13', 'BST9', 'BST10', 'BST11', 'BST12', 'BST13', 'WIZ3', 'WIZ5']) {
+  assert(complete(byId[id], new Set([id + '.0'])), id);
+}
+for (const id of ['S13', 'S14', 'W10']) {
+  const t = byId[id];
+  assert(!complete(t, new Set(t.materials.map((_, i) => realSlot(t, i)))), id);
+}
 let seed = 41;
 const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
 for (let i = 0; i < 120; i++) {
@@ -221,11 +238,46 @@ for (const file of ['app', 'events']) vm.runInContext(fs.readFileSync(file + '.j
 // In a combined route the preceding card may be for a different class.
 // Check the actual instruction links independently of the heading and loot row.
 const { rich, normalize, parts } = vm.runInContext('({ rich, normalize, parts })', context);
+const { want, epicBanner, items } = vm.runInContext('({ want, epicBanner, items })', context);
+for (const [item, id] of [['Jagged Diamond Dagger', 'D4'], ['Cazic Quill', 'Q5']]) {
+  const matches = want.get(normalize(item));
+  assert.equal(matches.length, 1);
+  assert.equal(realSlot(...matches[0]), id);
+  assert.match(items(byId[id]), new RegExp('data-act="mark:' + id + '"'));
+}
+for (const id of ['M13', 'WIZ3', 'WIZ5', 'BST10']) {
+  const t = byId[id];
+  assert(!want.get(normalize(t.items[0]))?.some(([step]) => step === t), id);
+}
+for (const c of codes) {
+  const steps = QUESTS.filter(t => t.c === c);
+  assert.equal(steps.filter(t => epicBanner(t).includes('最后一步')).length, 1, c);
+  for (const name of CLASSES[c][2].split(' & ')) {
+    assert(steps.some(t => t.items.includes(name) && epicBanner(t)), name);
+  }
+}
+assert(!epicBanner(byId.D4) && !epicBanner(byId.Q5));
+for (const last of ['RNG33', 'RNG35']) {
+  const first = last === 'RNG33' ? 'RNG35' : 'RNG33';
+  vm.runInContext(`{
+    const savedRoute = route;
+    route = [{ batch: [byId.${first}, byId.${last}] }];
+    if (lastRangerReward().id !== '${last}') throw Error('Ranger reward order');
+    route = savedRoute;
+  }`, context);
+}
+assert(!rich('D9 {M4} TEST123').includes('preview:'));
+assert.match(rich('M4'), /preview:M4/);
+assert.match(rich('WIZ2–5'), /preview:WIZ2.*preview:WIZ3.*preview:WIZ4.*preview:WIZ5/);
+assert.match(rich('D1–D4'), /preview:D1.*preview:D2.*preview:D3.*preview:D4/);
 for (const t of QUESTS) {
   for (const lang of ['zh', 'en']) {
     const label = t.id + ' ' + lang;
     assert.doesNotMatch(t[lang], /下列物品|冰心|红绿鳞|冰图腾|保留 a brigand|the listed (?:item|drop)/i, label);
     const html = rich(t[lang], t);
+    for (const [id] of t[lang].replace(/\{[^}]+\}/g, '').matchAll(/\b[A-Z]+\d+\b/g)) {
+      assert(byId[id] && html.includes('data-act="preview:' + id + '"'), label + ' reference ' + id);
+    }
     const links = new Map(Array.from(html.matchAll(/href="([^"]+)">([^<]+)<\/a>/g),
       ([, href, name]) => [normalize(name.replaceAll('&#39;', "'")), href]));
     for (const name of [...parts(t), ...t.n.split(/ → | ⇄ | \/ /)]) {
