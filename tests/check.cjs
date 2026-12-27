@@ -136,6 +136,13 @@ for (const progress of [[], ['S9.0', 'S15', 'S16']]) {
 for (const progress of [['S2'], ['S20'], ['S21.0']]) {
   ordered(trio, progress, ['S22', 'WIZ13', 'SHD16', 'SHD17']);
 }
+// A token import skips SHD16, but the final trade can still reset faction.
+ordered(trio, ['SHD16.0'], ['WIZ13', 'SHD17', 'S2', 'S22']);
+for (const token of ['SHD16', 'SHD16.0']) {
+  ordered(trio, [token, 'S2'], ['S22', 'WIZ13', 'SHD17']);
+  ordered(['SHD', 'SHM'], [token, 'S21.0'], ['S22', 'SHD17']);
+  assert(!required(byId.SHD17, ['SHD'], new Set([token])).length);
+}
 // Imported intermediate outputs do not prove the other items are ready.
 for (const [id, marked, requiredIds] of [
   ['C13', 'C12', ['C10']],
@@ -212,7 +219,7 @@ assert.throws(() => readBackup('{"format":"epic-atlas/1","selected":["MAG"],"mar
 // Exercise the real handlers, including partial items, undo and a saved start.
 const handlers = {};
 const element = { classList: { add() {} }, dataset: {}, scrollIntoView() {}, close() {} };
-const list = {}, tour = {};
+const list = {}, tour = {}, mast = {};
 const five = ['CLR', 'ENC', 'MNK', 'ROG', 'WAR'];
 let saved = JSON.stringify({
   format: 'epic-atlas/1', selected: five, marks: ['W2', 'E1.0'], start: 'freporte',
@@ -225,7 +232,7 @@ Object.assign(context, {
   },
   document: {
     documentElement: element,
-    querySelector: (s) => s === '#list' ? list : s === '#tour' ? tour : element,
+    querySelector: (s) => ({ '#list': list, '#tour': tour, '#mast': mast }[s] || element),
     querySelectorAll: () => [],
     addEventListener: (type, fn) => (handlers[type] = fn),
   },
@@ -397,6 +404,10 @@ assert(route.some((g) => g.batch.includes(byId.W7) && g.batch.includes(byId.E8))
 const { journey, routeTrips, remainingRoute, PORTS, GATES } = vm.runInContext(
   '({journey,routeTrips,remainingRoute,PORTS,GATES})', context,
 );
+const tokenMarks = new Set(['SHD16.0', 'S2']);
+const resumedIds = verify(trio, tokenMarks, 'citymist').flatMap(g => g.batch.map(t => t.id));
+assert(remainingRoute(resumedIds, trio, tokenMarks));
+assert.equal(remainingRoute(['SHD17', ...resumedIds.filter(id => id !== 'SHD17')], trio, tokenMarks), null);
 assert.equal(PORTS.filter((p) => p.kind === 'DRU').length, 14);
 assert.equal(PORTS.filter((p) => p.kind === 'WIZ').length, 12);
 // Cross-zone directions belong to the calculated trip. Scan both languages
@@ -549,11 +560,15 @@ assert.equal(remainingRoute(nec.map(() => 'NEC1'), ['NEC'], new Set()), null);
 // transitions. Every click should remove exactly one leading step.
 resetTo([...codes]);
 const sequence = remaining();
+assert.match(mast.innerHTML, /<small>0%<\/small>/);
 for (const [i, id] of sequence.entries()) {
   click('mark:' + id);
+  if (i === 0) assert.match(mast.innerHTML, /<small>0\.3%<\/small>/);
+  if (mast.innerHTML.includes('369 / 370')) assert.match(mast.innerHTML, /<small>99\.7%<\/small>/);
   assert.deepEqual(remaining(), sequence.slice(i + 1), 'order changed after ' + id);
 }
 assert.equal(remaining().length, 0);
+assert.match(mast.innerHTML, /<small>100%<\/small>/);
 require('./navigation.cjs');
 require('node:child_process').execFileSync(process.execPath, ['tests/field.mjs'], { stdio: 'inherit' });
 

@@ -100,7 +100,7 @@ function access(z) {
   return (
     '<details><summary>' +
     L('Routes without wizard or druid ports', '不靠巫师或德鲁伊传送怎么走') +
-    '</summary><select id="from" style="max-width:100%;margin-top:8px">' +
+    '</summary><select id="from" aria-label="' + L('Departure zone', '出发区域') + '">' +
     option('', L('All nearby entrances', '所有相邻入口'), !origin) +
     Object.keys(GATES)
       .sort()
@@ -153,8 +153,8 @@ function panel() {
       : '<div id="mapwrap"><canvas aria-label="' +
     E(ZONES[z]) +
     '"></canvas><div class="north">N<img src="rose.svg" alt=""></div><div class="zoom">' +
-    act('zoom:+', '+') +
-    act('zoom:-', '−') +
+    act('zoom:+', '+', '', 'aria-label="' + L('Zoom in', '放大') + '"') +
+    act('zoom:-', '−', '', 'aria-label="' + L('Zoom out', '缩小') + '"') +
     tip('fit', 'expand', L('Fit zone', '查看全区')) +
     '</div><output>/loc Y, X, Z</output></div>') +
     '<div class="details"><div class="row">' +

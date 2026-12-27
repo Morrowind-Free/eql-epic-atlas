@@ -1,7 +1,7 @@
 const modal = $('#modal');
 function dialog(title, body) {
   modal.innerHTML =
-    '<div class="row"><h2>' + title + '</h2>' + tip('close', 'close', L('Close', '关闭')) + '</div>' + body;
+    '<div class="row"><h2 id="modal-title">' + title + '</h2>' + tip('close', 'close', L('Close', '关闭')) + '</div>' + body;
   if (!modal.open) modal.showModal();
   modal.scrollTop = 0;
 }
@@ -186,10 +186,15 @@ function importDialog() {
   );
 }
 async function preview(files) {
+  // A slow read must not reopen a dismissed dialog or replace a newer import.
+  const chooser = modal.querySelector('[data-act="choose"]');
+  if (!chooser || chooser.disabled || !files.length) return;
+  chooser.disabled = true;
+  const current = () => modal.open && chooser.isConnected;
   try {
-    if (!files.length) return;
     if (files.length > 2 || files.some((f) => f.size > 16 * 1024 * 1024)) throw Error();
     const raw = await Promise.all(files.map((f) => f.text()));
+    if (!current()) return;
     if (files.length === 1 && raw[0].trimStart().startsWith('{')) {
       restore = readBackup(raw[0]);
       dialog(
@@ -279,6 +284,7 @@ async function preview(files) {
         act('apply', L('Apply checked', '应用勾选'), 'primary'),
     );
   } catch {
+    if (!current()) return;
     dialog(
       L('File not recognized', '文件无法识别'),
       '<p>' +

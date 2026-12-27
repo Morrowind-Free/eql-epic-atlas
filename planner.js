@@ -62,10 +62,13 @@ function required(t, selected, marks) {
   if (t.id === 'R7' && selected.includes('ENC')) ids.push('E5');
   if (t.id === 'MAG1' && selected.includes('ROG')) ids.push('R11');
   if (t.id === 'WIZ13' && selected.includes('SHD')) ids.push('SHD7', 'SHD13', 'SHD14');
-  if (t.id === 'SHD16' && selected.includes('WIZ')) ids.push('WIZ13');
+  // SHD16 may already be checked (e.g. an imported token). The reset
+  // happens at SHD17, so guard the turn-in even when resuming mid-finale.
+  const knightFinale = t.id === 'SHD16' || t.id === 'SHD17';
+  if (knightFinale && selected.includes('WIZ')) ids.push('WIZ13');
   // Start building True Spirit after the Wizard loss and Shadow Knight reset.
   // If Shaman trades have already started, protect that progress through S22.
-  const beforeReset = t.id === 'SHD16' && !complete(byId.SHD17, marks);
+  const beforeReset = knightFinale && !complete(byId.SHD17, marks);
   if (selected.includes('SHM') && (spiritTrades.includes(t.id) || t.id === 'WIZ13' || beforeReset)) {
     const started = spiritTrades.some((id) => complete(byId[id], marks));
     if (started && t.c !== 'SHM') ids.push('S22');
@@ -306,7 +309,7 @@ function consolidate(stops, selected, marks, start, grouped) {
 
 // Small visits admit an exact path through the ready pins. Only compare
 // legal orders, and keep timed follow-ups with their triggers.
-const immediate = { C2: 'C1', C15: 'C14', M14: 'M13', S6: 'S5', R9: 'R8' };
+const immediate = { C2: 'C1', C15: 'C14', M14: 'M13', S6: 'S5', R9: 'R8', SHD17: 'SHD16' };
 function orderPins(batch, deps, prev, next) {
   if (batch.length > 10) return batch;
   const hasPins = batch.some((t) => t.p.length);
@@ -459,9 +462,11 @@ function parseGameFiles(texts) {
   return { stock, achievements, notes, recognized };
 }
 function readBackup(raw) {
-  const o = JSON.parse(raw);
+  return validateBackup(JSON.parse(raw));
+}
+function validateBackup(o) {
   if (
-    o.format !== 'epic-atlas/1' ||
+    o?.format !== 'epic-atlas/1' ||
     !Array.isArray(o.marks) ||
     !Array.isArray(o.selected) ||
     !o.selected.length ||

@@ -2,9 +2,9 @@
 
 # 史诗远征
 
-**[在线使用](https://morrowind-free.github.io/eql-epic-atlas/)**
+**[在线使用](https://morrowind-free.github.io/eql-epic-atlas/)** · [下载离线版](https://github.com/Morrowind-Free/eql-epic-atlas/archive/refs/heads/main.zip) · [导入与备份](#导入与备份) · [开发与测试](#开发与测试)
 
-这份攻略覆盖 EverQuest Legends 昆克版本全部 16 个职业的史诗任务，支持中英切换和多职业路线规划。可在线使用，也可下载解压后双击 `index.html` 离线使用。无需安装、编译或注册。访问外部百科链接需要联网。
+这份中英双语攻略覆盖 EverQuest Legends 昆克版本全部 16 个职业。进度按 370 个主线步骤统计，另有 9 个盗贼补救步骤。离线使用时，解压整个目录后双击 `index.html` 即可。无需安装、编译或注册。访问外部百科链接需要联网。
 
 ![东自由港联跑示例，战士与附魔师的任务步骤、物品勾选和区域地图同屏显示](docs/images/route-zh-CN.png)
 
@@ -36,9 +36,7 @@
 
 有指定顺序的任务计入点间跑距，往返任务计入回程，巡逻或备选点用首点代表。规划器分别从就近和集中处理两种顺序出发，遵守前置、必要回访和特殊交付要求，选择赶路加等待预计用时较短的方案，不保证全局最短。
 
-网页只加载预计算表 `distances.js`。在项目根目录执行 `npm ci --prefix tools`，再执行 `node tools/distances.mjs "E:/EverQuest Legends"` 可从本机客户端重建。仅生成坐标、估计高度和距离，勿提交客户端文件。
-
-## 导入与隐私
+## 导入与备份
 
 背包和成就文件各选一份，可一起或分开导入。若要包含 Dragon’s Hoard 中的物品，请在导出背包前到银行打开它。确认前请核对拟更新的进度。切换栏位后建议重新导出。只识别标记为 `C` 的已完成史诗成就。跨职业同名物品需分别分配。支持识别 `+4` 等强化后缀。强化物、来源不明的同名管和无法区分的同名书不会自动勾选。
 
@@ -47,7 +45,14 @@
 /outputfile achievements
 ```
 
-浏览器在内存中读取所选文件，应用不会发送文件内容或进度。浏览器存储只保存攻略编号、职业选择和偏好。换浏览器、域名或设备前先导出 JSON 备份。恢复备份需确认后替换进度。网页访问及外部链接遵循对应网站的隐私规则。
+在 **导入进度** 中选择文件，每份最多 16 MB。游戏导出文件只会新增勾选，未选中任何匹配项时会保留原路线和筛选。应用在浏览器内读取文件，不会上传文件内容或进度。网页访问和外部链接遵循对应网站的隐私规则。
+
+| 情况 | 操作 |
+| --- | --- |
+| 换设备、浏览器，或在在线版与离线版之间切换 | 先点 **导出备份**。在新页面单独导入 JSON，确认后替换职业选择和进度。起点、等待时间、主题和剩余顺序留在原浏览器。 |
+| 提示其他标签页已更新 | 本页更改尚未写入。先导出本页进度，再刷新读取较新的存档。两份进度不会自动合并。 |
+| 提示无法读取原存档 | 自动保存已暂停。先点 **下载原存档** 留底，再导入可用的 JSON 备份。确定要重新开始时，可在 **使用指南** 中清空进度。 |
+| 地图加载失败 | 点 **重试** 可保留当前筛选。离线使用时请确认 `maps.js` 与 `index.html` 在同一目录。 |
 
 ## 版本与来源
 
@@ -61,13 +66,25 @@
 - 盗贼在 D4 和 Q5 等 [Vilnius the Small](https://eqlwiki.com/Vilnius_the_Small) 时，不要击杀占位怪（PH）[a brigand](https://eqlwiki.com/A_brigand)。等它在游戏时间接近 20:00 自行消失，误杀后需再等一轮。
 - 虚圈标出搜索范围。巡逻、实例和旧图层可能存在差异。Faydedar 入口、Iksar Broodling 的实例刷新条件和个别阵营答复仍需核实。以当前游戏提示为准。未对每个职业逐步通关实测。
 
-## 开发
+## 开发与测试
 
-- `quests.js` 包含步骤编号、职业代码、按 Y、X、Z 顺序记录的坐标、前置条件、产物、额外材料和中英文本。花括号标记可复制的命令。请保留既有编号，以兼容已保存的进度。
-- `planner.js` 负责路线规划、剩余顺序校验和导入文件解析，`travel.js` 记录有向区线和传送坐标，并计算走法，`maps.js` 保存简化的地图轮廓和出口。
-- 重建地图需要 Python 3.10 或更高版本。运行 `python tools/maps.py <maps-directory>` 时，请将 `<maps-directory>` 替换为游戏默认地图目录的路径。提交前请检查生成的出口。
-- 使用 Node.js 20 或更高版本运行 `node tests/check.cjs`。如需部署自己的分支仓库，请将 GitHub Pages 的发布来源设为 `main` 分支的根目录。
-- 浏览器测试依次运行 `npm ci --prefix tools`、`node tools/node_modules/playwright/cli.js install chromium` 和 `node tests/browser.cjs`。默认在独立浏览器环境中测试离线页面，在最后一条命令后加上发布网址即可验证线上版本。
+使用 Node.js 20 或更高版本，在仓库根目录运行。第一条命令独立检查任务数据、路线、存档、导航和地形算法。其余命令用于在隔离的 Chromium 环境中测试离线页面。
+
+```sh
+node tests/check.cjs
+npm ci --prefix tools
+node tools/node_modules/playwright/cli.js install chromium
+node tests/browser.cjs
+```
+
+GitHub Pages 直接发布 `main` 根目录。修改脚本或样式时，同步更新 `index.html` 中对应的 `?v=` 版本。部署完成后运行 `node tests/browser.cjs https://morrowind-free.github.io/eql-epic-atlas/` 检查线上页面。
+
+### 代码与数据
+
+- `quests.js` 保存双语步骤、前置、产物、材料和 Y/X/Z 坐标。花括号标记可复制的命令。步骤编号和物品下标是存档键，调整时需兼容旧进度。
+- `planner.js` 规划路线、校验剩余顺序并解析导入。时间和跑距由 `travel.js` 根据有向区线、传送点和预计算距离表计算。
+- `app.js` 管理页面状态、存档和列表，`events.js` 处理交互，`dialogs.js` 展示弹窗和导入预览，`map.js` 绘制地图。
+- 按需重建数据。用 Python 3.10+ 运行 `python tools/maps.py <maps-directory>`，传入游戏默认地图目录，检查 `maps.js` 中的出口。安装上述工具依赖后，运行 `node tools/distances.mjs "E:/EverQuest Legends"` 可重建 `distances.js`，路径换成本机客户端目录。勿提交客户端文件。
 
 欢迎纠错。请附步骤编号、游戏版本日期、区域、实例类型、坐标和复现条件。请勿附上角色名、聊天记录或原始导出文件。
 

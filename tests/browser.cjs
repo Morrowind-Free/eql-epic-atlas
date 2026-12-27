@@ -19,6 +19,11 @@ async function run(browser) {
   const saved = () => page.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
   const stepIds = () => page.locator('article').evaluateAll(nodes => nodes.map(n => n.dataset.id));
   const modal = page.locator('#modal[open]');
+  const download = async action => {
+    const pending = page.waitForEvent('download');
+    await act(action);
+    return readFile(await (await pending).path(), 'utf8');
+  };
   const upload = async (...texts) => {
     await act('import');
     await page.setInputFiles('#files', texts.map((s, i) => ({
@@ -57,6 +62,17 @@ async function run(browser) {
   await page.reload();
   assert.deepEqual(await stepIds(), itinerary.ids.slice(0, 30));
   await act('mark:' + itinerary.ids[0]);
+  // Dismissing an empty import or unchanged checklists must preserve position,
+  // filters and the undo entry for the last real change.
+  const afterMark = await saved();
+  await page.fill('#search', 'W1');
+  await upload('Location\tName\tID\tCount\nBank\tUnknown\t1\t1');
+  await act('apply');
+  await act('manage');
+  await act('classesSave');
+  assert.equal(await page.inputValue('#search'), 'W1');
+  assert.deepEqual(await saved(), afterMark);
+  await page.fill('#search', '');
   await act('undo');
   assert.deepEqual((await saved()).itinerary, itinerary);
   await act('loadTime');
@@ -75,6 +91,11 @@ async function run(browser) {
   await modal.locator('[data-act^="stop:"]').last().click();
   assert((await stepIds()).length > 30);
   assert.equal(await page.locator('article.focused').count(), 1);
+  await act('manage');
+  await modal.locator('input[value="WAR"]').check();
+  await act('classesSave');
+  assert.equal(await page.locator('article.focused').count(), 1);
+  await act('undo');
   await act('solo:ROG');
   await page.selectOption('#status', 'all');
   const item = (step, id) => page.locator('#step-' + step + ' .item [data-act="mark:' + id + '"]');
@@ -129,10 +150,7 @@ async function run(browser) {
   await page.selectOption('#start', 'permafrost');
   assert.equal((await stepIds())[0], 'W4');
 
-  const downloading = page.waitForEvent('download');
-  await act('export');
-  const file = await downloading;
-  const backup = await readFile(await file.path(), 'utf8');
+  const backup = await download('export');
   assert.deepEqual(JSON.parse(backup).selected, ['WAR']);
   const inventory = 'Location\tName\tID\tCount\nBank\tGnarled Staff +4\t1\t1';
   const achievement = 'C\tMagician Epic 1.0';
@@ -151,6 +169,39 @@ async function run(browser) {
   await act('restore');
   assert.deepEqual((await saved()).marks, JSON.parse(backup).marks);
 
+  // Simulate a slow disk read. Closing the dialog cancels both success and error UI.
+  for (const fail of [false, true]) {
+    await act('import');
+    await page.evaluate(async fail => {
+      let finish;
+      const pending = preview([{ size: 1, text: () => new Promise((resolve, reject) => {
+        finish = fail ? reject : resolve;
+      }) }]);
+      modal.close();
+      guide();
+      finish('C\tMagician Epic 1.0');
+      await pending;
+    }, fail);
+    assert.equal(await modal.locator('h2').innerText(), 'Field guide');
+    await act('close');
+  }
+
+  // A stale or truncated save must survive even a successful theme write attempt.
+  const broken = '{"format":"epic-atlas/1","selected":["WAR"],"marks":[';
+  await page.evaluate(([k, value]) => localStorage.setItem(k, value), [key, broken]);
+  await page.reload();
+  await act('theme');
+  assert.match(await page.innerText('#toolbar .warn'), /Auto-save paused/);
+  assert.equal(await download('original'), broken);
+  assert.equal(await page.evaluate(k => localStorage.getItem(k), key), broken);
+  await upload(backup);
+  await act('restore');
+  assert.equal(await page.locator('#toolbar .warn').count(), 0);
+  assert.deepEqual((await saved()).selected, ['WAR']);
+  await page.reload();
+  assert.deepEqual((await saved()).marks, JSON.parse(backup).marks);
+  await page.selectOption('#start', 'permafrost');
+
   for (const lang of ['en', 'zh-CN']) {
     if (lang !== 'en') await act('lang');
     assert.equal(await page.getAttribute('html', 'lang'), lang);
@@ -159,6 +210,7 @@ async function run(browser) {
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width, lang + ' overflow');
     }
     await act('map:W4');
+    assert.equal(await page.locator('#from').getAttribute('aria-label'), lang === 'en' ? 'Departure zone' : '出发区域');
     await act('zoom:+');
     await act('point:0');
     await page.keyboard.press('/');

@@ -2,9 +2,9 @@
 
 # Epic Atlas
 
-**[Open the guide](https://morrowind-free.github.io/eql-epic-atlas/)**
+**[Open the guide](https://morrowind-free.github.io/eql-epic-atlas/)** · [Download offline ZIP](https://github.com/Morrowind-Free/eql-epic-atlas/archive/refs/heads/main.zip) · [Imports and backups](#imports-and-backups) · [Development and tests](#development-and-tests)
 
-A bilingual field guide and route planner for all 16 EverQuest Legends epic quests in Rulers of Kunark. Use it in a modern browser or download the project and open `index.html` offline. No build or account required. Wiki links need internet access.
+A bilingual field guide and route planner for all 16 EverQuest Legends epics in Rulers of Kunark. Progress counts 370 main steps. Nine optional Rogue recovery steps are tracked separately. To use the guide offline, extract the whole ZIP and open `index.html`. No build or account required. Wiki links need internet access.
 
 ![A combined route through East Freeport with Warrior and Enchanter objectives, item checks and a zone map](docs/images/route-en.png)
 
@@ -36,9 +36,7 @@ The offline builder sums 3D distances over walkable EQL terrain. For gaps it ret
 
 Explicit sequences include walks between pins and any specified return trip. Patrols and alternatives use the first pin. The planner compares estimated travel and loading time for two itineraries based on proximity and grouping. It respects prerequisites, required revisits and special hand-ins. The global optimum is not guaranteed.
 
-The browser uses the precomputed `distances.js` table. Rebuild with `npm ci --prefix tools` followed by `node tools/distances.mjs "E:/EverQuest Legends"` from the project root. Publish only the coordinates, estimated heights and distances. Keep game files local.
-
-## Imports & privacy
+## Imports and backups
 
 Select one inventory file and one achievements file, together or separately. To include items from Dragon’s Hoard, open it at a banker before exporting inventory. Review the proposed changes. Use a fresh export after changing loadouts. Completed achievements use the `C` marker. Identical items used by different classes need separate assignments. Upgrades such as `+4` are recognized. Exaltations, unidentifiable pipes and ambiguous books do not automatically count.
 
@@ -47,7 +45,14 @@ Select one inventory file and one achievements file, together or separately. To 
 /outputfile achievements
 ```
 
-The browser reads the selected files in memory. The app sends no file contents or progress to a server. Only guide IDs, class choices and preferences are saved in browser storage. Use **Export** for a JSON backup before switching browsers, domains or devices. Restoring a backup replaces progress after confirmation. Standard hosting requests and external links are subject to their respective sites’ policies.
+Choose **Import** and select files up to 16 MB each. Game exports only add checks. Applying an empty selection keeps your route and filters. The app reads files in your browser and sends no file contents or progress to a server. Hosting requests and external links are subject to their respective sites’ policies.
+
+| Situation | What to do |
+| --- | --- |
+| Changing devices, browsers or switching between offline and online | Choose **Export backup** first. Import the JSON file on its own and confirm to replace class selection and progress. Starting zone, zoning time, theme and remaining route order stay in the original browser. |
+| Another tab updated progress | Export your unsaved changes before reloading to see the newer save. The guide does not merge the two copies. |
+| Saved progress is unreadable | Auto-save pauses. Choose **Download original** to keep a copy, then restore a valid JSON backup. To start over, choose **Reset progress** in the **Field guide**. |
+| Map failed to load | Choose **Retry** to keep your current filters. For offline use, check that `maps.js` is next to `index.html`. |
 
 ## Scope & sources
 
@@ -61,12 +66,25 @@ December 2026 Kunark snapshot. Cross-checks use the [official epic overview](htt
 - For Rogue D4 and Q5, do not kill [a brigand](https://eqlwiki.com/A_brigand), the placeholder for [Vilnius the Small](https://eqlwiki.com/Vilnius_the_Small). Let it despawn just before 20:00 game time. Killing it means waiting another cycle.
 - Dashed pins mark search areas. Patrols, instancing and some older map labels can disagree. Faydedar's entry, Iksar Broodling instance behavior and specific faction replies need further confirmation. Follow current NPC responses. The guide has not been play-tested end to end on every class.
 
-## Development
+## Development and tests
 
-- `quests.js` contains stable IDs, class codes, ordered Y/X/Z pins, dependencies, outputs, extra supplies and both languages. Braces delimit copyable commands. Keep IDs stable for saved progress.
-- `planner.js` orders visits, validates saved routes and parses exports. `travel.js` calculates paths using directed zone connections and port coordinates. `maps.js` contains generalized contours and exits. Rebuild using `python tools/maps.py <maps-directory>` with Python 3.10+. Use the default map directory and review the generated exits.
-- Run `node tests/check.cjs` with Node 20+. To publish a fork, enable GitHub Pages from the root of the main branch.
-- For browser tests, run `npm ci --prefix tools`, `node tools/node_modules/playwright/cli.js install chromium` and `node tests/browser.cjs`. This tests the offline page in an isolated browser. Pass the published URL as the last argument to test a deployment.
+Run from the repository root with Node.js 20+. The first command independently checks quests, routing, saved progress, navigation and terrain algorithms. The remaining commands set up and test the offline page in an isolated Chromium session.
+
+```sh
+node tests/check.cjs
+npm ci --prefix tools
+node tools/node_modules/playwright/cli.js install chromium
+node tests/browser.cjs
+```
+
+GitHub Pages serves the root of `main`. When changing a script or stylesheet, bump its `?v=` in `index.html`. After deployment, run `node tests/browser.cjs https://morrowind-free.github.io/eql-epic-atlas/` to verify the live site.
+
+### Code and data
+
+- `quests.js` holds bilingual steps, prerequisites, outputs, supplies and Y/X/Z coordinates. Braces delimit copyable commands. Step IDs and item indexes are save keys. Keep existing saves compatible when editing them.
+- `planner.js` orders visits, validates saved routes and parses imports. `travel.js` estimates running distance and loading time from directed zone connections, port coordinates and precomputed distances.
+- `app.js` manages state, saves and lists. `events.js` handles interactions, `dialogs.js` renders dialogs and import previews, and `map.js` draws the map.
+- To rebuild `maps.js`, run `python tools/maps.py <maps-directory>` with Python 3.10+ and the default game map directory. Review generated exits. To rebuild `distances.js` after installing the tool dependencies above, run `node tools/distances.mjs "E:/EverQuest Legends"` with your client path. Keep game files local.
 
 Corrections are welcome. Include a step ID, build date, zone, instance type, coordinates and reproducible conditions. Omit names, chat and raw exports.
 

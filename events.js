@@ -26,10 +26,10 @@ $('.portable').onclick = async function (event) {
   this.ariaBusy = 'false';
   link.click();
 };
-function download() {
+function download(name, contents) {
   const a = document.createElement('a');
-  a.download = 'epic-atlas.json';
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(backup(), null, 2)], { type: 'application/json' }));
+  a.download = name;
+  a.href = URL.createObjectURL(new Blob([contents], { type: 'application/json' }));
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -159,17 +159,21 @@ document.addEventListener('click', (event) => {
     case 'choose':
       return $('#files').click();
     case 'export':
-      return download();
+      return download('epic-atlas.json', JSON.stringify(backup(), null, 2));
+    case 'original':
+      if (unreadableSave) download('epic-atlas-original.json', lastSaved);
+      return;
     case 'roster':
       return dialog(L('Choose classes', '选择职业'), roster());
     case 'manage':
       return manage();
-    case 'classesSave':
+    case 'classesSave': {
+      const choices = [...modal.querySelectorAll('input')];
+      if (choices.every(i => i.checked === marks.has(i.value))) return modal.close();
       checkpoint();
-      modal
-        .querySelectorAll('input')
-        .forEach((i) => (i.checked ? marks.add(i.value) : marks.delete(i.value)));
+      choices.forEach(i => i.checked ? marks.add(i.value) : marks.delete(i.value));
       break;
+    }
     case 'whole':
       checkpoint();
       marks.has(id) ? marks.delete(id) : marks.add(id);
@@ -197,6 +201,7 @@ document.addEventListener('click', (event) => {
       resetView();
       break;
     case 'apply':
+      if (!modal.querySelector('input:checked')) return modal.close();
       if (!applyImport()) return;
       resetView();
       break;
@@ -218,7 +223,7 @@ document.addEventListener('click', (event) => {
     case 'undo': {
       if (!historyStack.length) return toast(L('Nothing to undo', '暂无可撤销操作'));
       const previous = historyStack.pop();
-      ({ selected, marks } = readBackup(JSON.stringify(previous)));
+      ({ selected, marks } = validateBackup(previous));
       snapshot = previous.itinerary;
       break;
     }
@@ -262,6 +267,7 @@ document.addEventListener('click', (event) => {
     case 'allPrior':
       return modal.querySelectorAll('input').forEach((i) => (i.checked = true));
     case 'priorSave':
+      if (!modal.querySelector('input:checked')) return modal.close();
       checkpoint();
       modal.querySelectorAll('input:checked').forEach((i) => marks.add(i.value));
       break;
@@ -345,7 +351,7 @@ document.addEventListener('click', (event) => {
   const mobileRoster = modal.open && ['toggle', 'selectAll'].includes(a);
   modal.close();
   if (refresh) replan(a === 'mark', snapshot);
-  save();
+  save(a === 'restore' || a === 'confirm');
   render();
   if (mobileRoster) dialog(L('Choose classes', '选择职业'), roster());
   if (top) $('#layout').scrollIntoView({ block: 'start' });
@@ -362,9 +368,9 @@ document.addEventListener('change', (e) => {
   else if (el.id === 'start') {
     start = el.value;
     replan();
-    const hadWarning = storageError || storageConflict;
+    const hadWarning = storageWarning();
     save();
-    if (hadWarning || storageError || storageConflict) frame();
+    if (hadWarning !== storageWarning()) frame();
   } else return;
   focus = '';
   limit = 30;

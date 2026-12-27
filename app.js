@@ -212,13 +212,12 @@ const backup = () => ({ format: 'epic-atlas/1', selected: [...selected], marks: 
 const itinerary = () => ({
   start, loadSeconds, anchor: anchor?.id, ids: route.flatMap((g) => g.batch.map((t) => t.id)),
 });
-let storageError = false, storageConflict = false, lastSaved;
+let storageError = false, storageConflict = false, unreadableSave = false, lastSaved;
 try {
-  const raw = localStorage.getItem(key);
-  lastSaved = raw;
-  if (raw) {
-    const o = JSON.parse(raw);
-    ({ selected, marks } = readBackup(raw));
+  lastSaved = localStorage.getItem(key);
+  if (lastSaved !== null) {
+    const o = JSON.parse(lastSaved);
+    ({ selected, marks } = validateBackup(o));
     if (typeof o.start === 'string' && Object.hasOwn(ZONES, o.start)) start = o.start;
     setLoadSeconds(o.loadSeconds);
     savedRoute = o.itinerary;
@@ -226,22 +225,30 @@ try {
     if (typeof o.light === 'boolean') light = o.light;
   }
 } catch {
-  storageError = true;
+  unreadableSave = typeof lastSaved === 'string';
+  storageError = !unreadableSave;
 }
 function storageWarning() {
-  return storageConflict
-    ? L('Progress changed in another tab. Changes here are unsaved. Export before reloading.',
-        '其他标签页更新了进度。本页更改未保存，请先导出备份，再刷新。')
-    : L('Storage unavailable. Export often.', '无法保存，请及时导出。');
+  if (storageConflict) return L(
+    'Progress changed in another tab. Changes here are unsaved. Export before reloading.',
+    '其他标签页更新了进度。本页更改未保存，请先导出备份，再刷新。',
+  );
+  if (storageError) return L('Storage unavailable. Export often.', '无法保存，请及时导出。');
+  if (unreadableSave) return L(
+    'Cannot read saved progress. Auto-save paused. Restore a backup or reset progress in the field guide.',
+    '无法读取原存档，已暂停自动保存。请恢复备份，或在使用指南中清空进度。',
+  );
+  return '';
 }
-function save() {
+function save(replaceUnreadable = false) {
   try {
     // Even a theme change writes a full snapshot. Never replace a newer tab's work.
-    storageConflict = localStorage.getItem(key) !== lastSaved;
-    if (!storageConflict) {
+    storageConflict = localStorage.getItem(key) !== (lastSaved ?? null);
+    if (!storageConflict && (!unreadableSave || replaceUnreadable)) {
       const raw = JSON.stringify({ ...backup(), zh, light, start, loadSeconds, itinerary: itinerary() });
       localStorage.setItem(key, raw);
       lastSaved = raw;
+      unreadableSave = false;
       storageError = false;
       return;
     }
@@ -341,6 +348,7 @@ function roster() {
   );
 }
 function frame() {
+  const warning = storageWarning();
   document.documentElement.lang = zh ? 'zh-CN' : 'en';
   document.documentElement.dataset.theme = light ? 'light' : 'dark';
   $('header').innerHTML =
@@ -365,7 +373,7 @@ function frame() {
     '</div>';
   const core = QUESTS.filter((t) => !optional(t) && selected.includes(t.c)),
     n = core.filter(done).length,
-    pct = Math.round((n * 100) / core.length);
+    pct = Math.round((n * 1000) / core.length) / 10;
   $('#mast').innerHTML =
     '<div class="eyebrow">EVERQUEST LEGENDS <b>✦</b> RULERS OF KUNARK</div><h1>' +
     L('Epic Expedition', '史诗远征') +
@@ -437,8 +445,9 @@ function frame() {
         act('next', L('Next ready', '下一可做') + glyph('arrow', 15), 'text') +
         '</div>'
       : '') +
-    (storageError || storageConflict
-      ? '<p class="warn" role="alert">' + storageWarning() + '</p>'
+    (warning
+      ? '<p class="warn" role="alert">' + warning +
+        (unreadableSave ? ' ' + act('original', L('Download original', '下载原存档'), 'text') : '') + '</p>'
       : '');
 }
 const auctionable = (s) => AH_ITEMS.has(normalize(s));
@@ -687,7 +696,7 @@ function list() {
           act('clear', L('Show all', '显示全部'), 'text') +
           '</div>'
         : '');
-  if (!focus || !seen.some((t) => t.id === focus)) focus = seen[0]?.id || '';
+  if (!focus || !$('#step-' + focus)) focus = seen[0]?.id || '';
   $('#step-' + (focus || 'none'))?.classList.add('focused');
   panel();
 }
